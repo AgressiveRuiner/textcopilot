@@ -22,33 +22,33 @@ jobs:
       - run: cargo test --locked
       - run: cargo build --locked --release
 
-      - name: Автозапуск в настоящем Планировщике заданий
+      - name: Autostart in the real Task Scheduler
         shell: pwsh
         run: |
           $exe = Resolve-Path target\release\textcopilot.exe
           function Run($flag) {
             $p = Start-Process $exe -ArgumentList $flag -Wait -PassThru -NoNewWindow
-            if ($p.ExitCode -ne 0) { throw "$flag завершился с кодом $($p.ExitCode)" }
+            if ($p.ExitCode -ne 0) { throw "$flag exited with code $($p.ExitCode)" }
           }
           Run --install-autostart
           Run --status
           $task = Get-ScheduledTask -TaskName TextCopilot
           $task | Format-List TaskName, State
-          if ($task.Actions[0].Execute -ne $exe.Path) { throw "не тот файл: $($task.Actions[0].Execute)" }
-          if ($task.Triggers[0].CimClass.CimClassName -ne "MSFT_TaskLogonTrigger") { throw "не тот триггер" }
-          if (-not $task.Triggers[0].UserId) { throw "триггер не привязан к пользователю" }
-          if ($task.Principal.RunLevel -ne "Limited") { throw "задача требует прав администратора" }
+          if ($task.Actions[0].Execute -ne $exe.Path) { throw "wrong file: $($task.Actions[0].Execute)" }
+          if ($task.Triggers[0].CimClass.CimClassName -ne "MSFT_TaskLogonTrigger") { throw "wrong trigger" }
+          if (-not $task.Triggers[0].UserId) { throw "trigger is not tied to the user" }
+          if ($task.Principal.RunLevel -ne "Limited") { throw "task requires administrator rights" }
           Run --remove-autostart
-          if (Get-ScheduledTask -TaskName TextCopilot -ErrorAction SilentlyContinue) { throw "задача не удалена" }
+          if (Get-ScheduledTask -TaskName TextCopilot -ErrorAction SilentlyContinue) { throw "task was not removed" }
 
-      - name: Запуск в трее
+      - name: Start in the tray
         shell: pwsh
         run: |
           $env:TEXTCOPILOT_HOME = "$env:RUNNER_TEMP\textcopilot"
           $p = Start-Process target\release\textcopilot.exe -PassThru
           Start-Sleep 5
           Get-Content "$env:TEXTCOPILOT_HOME\textcopilot.log"
-          if ($p.HasExited) { throw "программа завершилась с кодом $($p.ExitCode)" }
+          if ($p.HasExited) { throw "program exited with code $($p.ExitCode)" }
           Stop-Process $p
 
       - uses: actions/upload-artifact@v7

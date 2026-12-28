@@ -22,7 +22,7 @@ use crate::{
 /// Тексты ошибок не содержат ни выделенного текста, ни ответа модели: они попадают в журнал.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum EngineError {
-    #[error("нет доступа к API: проверьте ANTHROPIC_API_KEY (раздел «Доступ к API» в README)")]
+    #[error("нет доступа к API: проверьте ANTHROPIC_API_KEY (раздел «API access» в README)")]
     Auth,
     #[error("превышен лимит запросов, попробуйте через минуту")]
     RateLimit,

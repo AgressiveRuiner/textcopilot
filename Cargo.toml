@@ -3,7 +3,7 @@ name = "textcopilot"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
-description = "Правка текста и перевод EN → RU/RO по горячей клавише (Windows 11)"
+description = "Text correction and EN → RU/RO translation by hotkey (Windows 11)"
 license = "MIT"
 publish = false
 

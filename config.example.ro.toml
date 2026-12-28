@@ -1,0 +1,74 @@
+# TextCopilot: %APPDATA%\TextCopilot\config.toml
+# Modificările sunt preluate în câteva secunde, nu este nevoie de repornire.
+
+# Limba ferestrelor și a meniurilor: "auto" (ca în Windows), "ru", "en" sau "ro".
+# Nu influențează traducerea.
+language = "auto"
+
+# Traducerea se face doar din engleză și doar în aceste două limbi.
+# Orice altă valoare targets sau strict_two_languages = false este o eroare de configurare.
+targets = ["ru", "ro"]
+strict_two_languages = true
+
+# Unde combinația de taste nu funcționează. Majusculele nu contează.
+excluded_processes = [
+    # terminale și editoare de cod
+    "WindowsTerminal.exe",
+    "OpenConsole.exe",
+    "conhost.exe",
+    "cmd.exe",
+    "powershell.exe",
+    "pwsh.exe",
+    "wezterm-gui.exe",
+    "alacritty.exe",
+    "Code.exe",
+    # manageri de parole
+    "1Password.exe",
+    "Bitwarden.exe",
+    "KeePass.exe",
+    "KeePassXC.exe",
+    "Dashlane.exe",
+    "LastPass.exe",
+    "ProtonPass.exe",
+    # desktopuri la distanță: au propriul clipboard
+    "mstsc.exe",
+]
+# Nu reacționa cât timp este deschisă o aplicație pe tot ecranul (joc, prezentare, video).
+block_fullscreen = true
+
+[hotkeys]
+# Un șir gol dezactivează combinația.
+process = "Ctrl+Shift+Y"        # corectează sau traduce selecția
+undo = "Ctrl+Alt+Backspace"     # anulează ultima inserare și reține refuzul
+learn = "Ctrl+Alt+Enter"        # selectați varianta dvs. și apăsați: corecturile sunt reținute
+
+[behavior]
+# "replace": înlocuiește imediat textul ru/ro, "preview": arată întâi diferențele.
+fix_mode = "replace"
+max_chars = 8000
+# Cât se așteaptă răspunsul aplicației la Ctrl+C, ms.
+copy_timeout_ms = 800
+# După cât timp de la Ctrl+V se restabilește clipboardul anterior, ms.
+# Măriți valoarea dacă o aplicație lentă lipește conținutul vechi.
+paste_settle_ms = 400
+popup_timeout_secs = 60
+undo_window_secs = 120
+
+[engine]
+# Cheia nu se păstrează aici, vedeți „Acces la API” în README.
+model = "claude-opus-5-6"
+# low | medium | high | xhigh | max. Pentru corecturi scurte ajunge low.
+effort = "low"
+timeout_secs = 45
+
+[style]
+# Urmărește câmpul după inserare (UI Automation) și învață din corecturile dvs.
+auto_learn = true
+watch_secs = 45
+# Numără cuvintele frecvente din textele ru/ro. Textele nu se salvează.
+learn_frequent_words = true
+
+[logging]
+enabled = true
+# ATENȚIE: true scrie pe disc, necriptat, textul selectat și răspunsurile modelului.
+log_selected_text = false

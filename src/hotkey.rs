@@ -2,7 +2,7 @@
 
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState, hotkey::HotKey};
 
-use crate::config;
+use crate::{config, trf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -42,7 +42,11 @@ impl Hotkeys {
             match parse(text) {
                 Ok(key) => match self.manager.register(key) {
                     Ok(()) => self.active.push((key, action)),
-                    Err(_) => problems.push(format!("{text} уже занята другой программой")),
+                    Err(_) => problems.push(trf!(
+                        "{text} уже занята другой программой",
+                        "{text} is already used by another program",
+                        "{text} este deja folosită de alt program"
+                    )),
                 },
                 Err(e) => problems.push(e),
             }
@@ -63,9 +67,15 @@ impl Hotkeys {
 }
 
 fn parse(text: &str) -> Result<HotKey, String> {
-    let key: HotKey = text.trim().parse().map_err(|_| format!("не понимаю клавишу «{text}»"))?;
+    let key: HotKey = text.trim().parse().map_err(|_| {
+        trf!("не понимаю клавишу «{text}»", "cannot parse the hotkey “{text}”", "combinația „{text}” nu este validă")
+    })?;
     if key.mods.is_empty() {
-        return Err(format!("в клавише «{text}» нужен Ctrl, Alt, Shift или Win"));
+        return Err(trf!(
+            "в клавише «{text}» нужен Ctrl, Alt, Shift или Win",
+            "the hotkey “{text}” needs Ctrl, Alt, Shift or Win",
+            "combinația „{text}” trebuie să conțină Ctrl, Alt, Shift sau Win"
+        ));
     }
     Ok(key)
 }

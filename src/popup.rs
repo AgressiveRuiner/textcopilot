@@ -29,6 +29,7 @@ use windows::{
 
 use crate::{
     app::{UiEvent, post},
+    i18n::tr,
     style::{Piece, diff},
 };
 
@@ -289,11 +290,15 @@ fn describe(content: &Content) -> (Vec<Run>, Vec<(&'static str, Choice)>, &'stat
         Content::Translation { ru, ro } => (
             vec![heading("RU\n"), run(format!("{}\n\n", ru.trim()), BLACK), heading("RO\n"), run(ro.trim(), BLACK)],
             vec![
-                ("Вставить RU", Choice::InsertRu),
-                ("Вставить RO", Choice::InsertRo),
-                ("Копировать оба", Choice::CopyBoth),
+                (tr("Вставить RU", "Insert RU", "Inserează RU"), Choice::InsertRu),
+                (tr("Вставить RO", "Insert RO", "Inserează RO"), Choice::InsertRo),
+                (tr("Копировать оба", "Copy both", "Copiază ambele"), Choice::CopyBoth),
             ],
-            "Ctrl+1: RU    Ctrl+2: RO    Ctrl+3: оба в буфер    Esc: закрыть",
+            tr(
+                "Ctrl+1: RU    Ctrl+2: RO    Ctrl+3: оба в буфер    Esc: закрыть",
+                "Ctrl+1: RU    Ctrl+2: RO    Ctrl+3: copy both    Esc: close",
+                "Ctrl+1: RU    Ctrl+2: RO    Ctrl+3: copiază ambele    Esc: închide",
+            ),
         ),
         Content::Fix { original, fixed, note } => {
             let mut runs = Vec::new();
@@ -307,13 +312,23 @@ fn describe(content: &Content) -> (Vec<Run>, Vec<(&'static str, Choice)>, &'stat
             }));
             (
                 runs,
-                vec![("Заменить", Choice::Replace), ("Копировать", Choice::Copy), ("Закрыть", Choice::Close)],
-                "Ctrl+1: заменить    Ctrl+2: копировать    Esc: закрыть",
+                vec![
+                    (tr("Заменить", "Replace", "Înlocuiește"), Choice::Replace),
+                    (tr("Копировать", "Copy", "Copiază"), Choice::Copy),
+                    (tr("Закрыть", "Close", "Închide"), Choice::Close),
+                ],
+                tr(
+                    "Ctrl+1: заменить    Ctrl+2: копировать    Esc: закрыть",
+                    "Ctrl+1: replace    Ctrl+2: copy    Esc: close",
+                    "Ctrl+1: înlocuiește    Ctrl+2: copiază    Esc: închide",
+                ),
             )
         }
-        Content::Message { text, error } => {
-            (vec![run(text.as_str(), if *error { RED } else { BLACK })], vec![("Закрыть", Choice::Close)], "")
-        }
+        Content::Message { text, error } => (
+            vec![run(text.as_str(), if *error { RED } else { BLACK })],
+            vec![(tr("Закрыть", "Close", "Închide"), Choice::Close)],
+            "",
+        ),
     }
 }
 

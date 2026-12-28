@@ -17,15 +17,39 @@ use windows::{
     core::w,
 };
 
-use crate::foreground::{self, KEY_C, KEY_V};
+use crate::{
+    foreground::{self, KEY_C, KEY_V},
+    i18n::tr,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ClipboardError {
-    #[error("буфер обмена занят другой программой, попробуйте ещё раз")]
+    #[error(
+        "{}",
+        tr(
+            "буфер обмена занят другой программой, попробуйте ещё раз",
+            "another program is using the clipboard, try again",
+            "clipboardul este folosit de alt program, încercați din nou"
+        )
+    )]
     Busy,
-    #[error("отпустите Ctrl, Alt, Shift и Win после нажатия горячей клавиши")]
+    #[error(
+        "{}",
+        tr(
+            "отпустите Ctrl, Alt, Shift и Win после нажатия горячей клавиши",
+            "release Ctrl, Alt, Shift and Win after pressing the hotkey",
+            "eliberați Ctrl, Alt, Shift și Win după apăsarea combinației"
+        )
+    )]
     KeysHeld,
-    #[error("Windows не приняла нажатие клавиш")]
+    #[error(
+        "{}",
+        tr(
+            "Windows не приняла нажатие клавиш",
+            "Windows did not accept the key press",
+            "Windows nu a acceptat apăsarea tastelor"
+        )
+    )]
     Input,
 }
 

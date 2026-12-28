@@ -15,53 +15,150 @@ use thiserror::Error;
 
 use crate::{
     config::{self, Effort},
+    i18n::tr,
     lang_detect::{Detection, Lang, output_is},
     style::StyleProfile,
+    trf,
 };
 
 /// Тексты ошибок не содержат ни выделенного текста, ни ответа модели: они попадают в журнал.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum EngineError {
-    #[error("нет доступа к API: проверьте ANTHROPIC_API_KEY (раздел «Доступ к API» в README)")]
+    #[error(
+        "{}",
+        tr(
+            "нет доступа к API: проверьте ANTHROPIC_API_KEY (раздел «Доступ к API» в README)",
+            "no API access: check ANTHROPIC_API_KEY (see “API access” in the README)",
+            "nu există acces la API: verificați ANTHROPIC_API_KEY (secțiunea „Acces la API” din README)"
+        )
+    )]
     Auth,
-    #[error("превышен лимит запросов, попробуйте через минуту")]
+    #[error(
+        "{}",
+        tr(
+            "превышен лимит запросов, попробуйте через минуту",
+            "rate limit reached, try again in a minute",
+            "limita de cereri a fost depășită, încercați peste un minut"
+        )
+    )]
     RateLimit,
-    #[error("API не ответил вовремя")]
+    #[error("{}", tr("API не ответил вовремя", "the API did not respond in time", "API-ul nu a răspuns la timp"))]
     Timeout,
-    #[error("нет связи с API")]
+    #[error("{}", tr("нет связи с API", "cannot reach the API", "nu există conexiune cu API-ul"))]
     Network,
-    #[error("модель «{0}» недоступна, проверьте engine.model в config.toml")]
+    #[error("{}", unavailable(.0))]
     Model(String),
-    #[error("API вернул ошибку (HTTP {0})")]
+    #[error("{text} (HTTP {0})", text = tr("API вернул ошибку", "the API returned an error", "API-ul a returnat o eroare"))]
     Api(u16),
-    #[error("модель отказалась обрабатывать этот текст")]
+    #[error(
+        "{}",
+        tr(
+            "модель отказалась обрабатывать этот текст",
+            "the model declined to process this text",
+            "modelul a refuzat să prelucreze acest text"
+        )
+    )]
     Refused,
-    #[error("ответ не поместился в лимит, выделите фрагмент короче")]
+    #[error(
+        "{}",
+        tr(
+            "ответ не поместился в лимит, выделите фрагмент короче",
+            "the answer did not fit the limit, select a shorter fragment",
+            "răspunsul depășește limita, selectați un fragment mai scurt"
+        )
+    )]
     TooLong,
-    #[error("ответ модели отклонён: {0}")]
+    #[error("{text}: {0}", text = tr("ответ модели отклонён", "the model’s answer was rejected", "răspunsul modelului a fost respins"))]
     Invalid(#[from] Violation),
+}
+
+fn unavailable(model: &str) -> String {
+    trf!(
+        "модель «{model}» недоступна, проверьте engine.model в config.toml",
+        "the model “{model}” is unavailable, check engine.model in config.toml",
+        "modelul „{model}” nu este disponibil, verificați engine.model în config.toml"
+    )
 }
 
 /// Чем ответ модели нарушил контракт.
 #[derive(Debug, Error, Clone, Copy, PartialEq, Eq)]
 pub enum Violation {
-    #[error("это не JSON нужной схемы (лишние, пропущенные или неизвестные поля)")]
+    #[error(
+        "{}",
+        tr(
+            "это не JSON нужной схемы (лишние, пропущенные или неизвестные поля)",
+            "it is not JSON of the required schema (extra, missing or unknown fields)",
+            "nu este JSON cu schema cerută (câmpuri în plus, lipsă sau necunoscute)"
+        )
+    )]
     Schema,
-    #[error("заполнены поля, которые не соответствуют языку текста")]
+    #[error(
+        "{}",
+        tr(
+            "заполнены поля, которые не соответствуют языку текста",
+            "the filled fields do not match the language of the text",
+            "câmpurile completate nu corespund limbii textului"
+        )
+    )]
     FieldsForLanguage,
-    #[error("язык определён не так, как локальным детектором")]
+    #[error(
+        "{}",
+        tr(
+            "язык определён не так, как локальным детектором",
+            "the detected language differs from the local detector’s",
+            "limba identificată diferă de cea a detectorului local"
+        )
+    )]
     Language,
-    #[error("поле fixed написано не на языке исходного текста")]
+    #[error(
+        "{}",
+        tr(
+            "поле fixed написано не на языке исходного текста",
+            "the fixed field is not in the language of the source text",
+            "câmpul fixed nu este în limba textului inițial"
+        )
+    )]
     FixedLanguage,
-    #[error("en_to_ru содержит не русский текст")]
+    #[error(
+        "{}",
+        tr(
+            "en_to_ru содержит не русский текст",
+            "en_to_ru does not contain Russian text",
+            "en_to_ru nu conține text în rusă"
+        )
+    )]
     NotRussian,
-    #[error("en_to_ro содержит не румынский текст")]
+    #[error(
+        "{}",
+        tr(
+            "en_to_ro содержит не румынский текст",
+            "en_to_ro does not contain Romanian text",
+            "en_to_ro nu conține text în română"
+        )
+    )]
     NotRomanian,
-    #[error("изменён защищённый термин, ссылка или код")]
+    #[error(
+        "{}",
+        tr(
+            "изменён защищённый термин, ссылка или код",
+            "a protected term, link or code was changed",
+            "a fost modificat un termen protejat, un link sau un cod"
+        )
+    )]
     LostTerm,
-    #[error("использован запрещённый термин")]
+    #[error(
+        "{}",
+        tr("использован запрещённый термин", "a forbidden term was used", "a fost folosit un termen interzis")
+    )]
     ForbiddenTerm,
-    #[error("ответ намного длиннее исходного текста")]
+    #[error(
+        "{}",
+        tr(
+            "ответ намного длиннее исходного текста",
+            "the answer is much longer than the source text",
+            "răspunsul este mult mai lung decât textul inițial"
+        )
+    )]
     Length,
 }
 

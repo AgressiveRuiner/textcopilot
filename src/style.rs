@@ -13,7 +13,11 @@ use serde::{Deserialize, Serialize};
 use similar::{ChangeTag, DiffOp, TextDiff};
 use thiserror::Error;
 
-use crate::lang_detect::{self, Lang};
+use crate::{
+    i18n::tr,
+    lang_detect::{self, Lang},
+    trf,
+};
 
 /// Правило попадает в запросы, когда набирает этот вес.
 const ACTIVE_WEIGHT: i32 = 2;
@@ -28,10 +32,18 @@ const PROMPT_ITEMS: usize = 40;
 
 #[derive(Debug, Error)]
 pub enum StyleError {
-    #[error("не удалось прочитать или записать профиль стиля: {0}")]
+    #[error("{text}: {0}", text = tr("не удалось прочитать или записать профиль стиля", "could not read or write the style profile", "profilul de stil nu a putut fi citit sau scris"))]
     Io(#[from] io::Error),
-    #[error("style_profile.json повреждён (строка {line}). Исправьте или удалите файл")]
+    #[error("{}", corrupt(*.line))]
     Corrupt { line: usize },
+}
+
+fn corrupt(line: usize) -> String {
+    trf!(
+        "style_profile.json повреждён (строка {line}). Исправьте или удалите файл",
+        "style_profile.json is damaged (line {line}). Fix or delete the file",
+        "style_profile.json este deteriorat (linia {line}). Corectați sau ștergeți fișierul"
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

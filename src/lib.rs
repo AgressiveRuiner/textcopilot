@@ -9,6 +9,7 @@ pub mod engine;
 pub mod feedback;
 pub mod foreground;
 pub mod hotkey;
+pub mod i18n;
 pub mod lang_detect;
 pub mod log;
 pub mod popup;

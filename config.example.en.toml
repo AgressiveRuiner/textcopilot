@@ -1,0 +1,74 @@
+# TextCopilot: %APPDATA%\TextCopilot\config.toml
+# Changes are picked up within a couple of seconds, no restart needed.
+
+# Language of windows and menus: "auto" (same as Windows), "ru", "en" or "ro".
+# It does not affect translation.
+language = "auto"
+
+# Translation works only from English and only into these two languages.
+# Any other targets, or strict_two_languages = false, is a configuration error.
+targets = ["ru", "ro"]
+strict_two_languages = true
+
+# Where the hotkey does nothing. Letter case does not matter.
+excluded_processes = [
+    # terminals and code editors
+    "WindowsTerminal.exe",
+    "OpenConsole.exe",
+    "conhost.exe",
+    "cmd.exe",
+    "powershell.exe",
+    "pwsh.exe",
+    "wezterm-gui.exe",
+    "alacritty.exe",
+    "Code.exe",
+    # password managers
+    "1Password.exe",
+    "Bitwarden.exe",
+    "KeePass.exe",
+    "KeePassXC.exe",
+    "Dashlane.exe",
+    "LastPass.exe",
+    "ProtonPass.exe",
+    # remote desktops: they have their own clipboard
+    "mstsc.exe",
+]
+# Do nothing while a full-screen app is open (game, presentation, video).
+block_fullscreen = true
+
+[hotkeys]
+# An empty string turns the hotkey off.
+process = "Ctrl+Shift+Y"        # correct or translate the selection
+undo = "Ctrl+Alt+Backspace"     # undo the last insertion and remember the rejection
+learn = "Ctrl+Alt+Enter"        # select your version of the text and press: the edits are remembered
+
+[behavior]
+# "replace": replace ru/ro text at once, "preview": show the differences first.
+fix_mode = "replace"
+max_chars = 8000
+# How long to wait for the app to answer Ctrl+C, ms.
+copy_timeout_ms = 800
+# When to restore the previous clipboard after Ctrl+V, ms.
+# Increase it if a slow app pastes the old clipboard contents.
+paste_settle_ms = 400
+popup_timeout_secs = 60
+undo_window_secs = 120
+
+[engine]
+# The key is not stored here, see “API access” in the README.
+model = "claude-opus-5-6"
+# low | medium | high | xhigh | max. low is enough for short corrections.
+effort = "low"
+timeout_secs = 45
+
+[style]
+# Watch the field after an insertion (UI Automation) and learn from your edits.
+auto_learn = true
+watch_secs = 45
+# Count your frequent words in ru/ro texts. The texts themselves are not saved.
+learn_frequent_words = true
+
+[logging]
+enabled = true
+# WARNING: true writes the selected text and the model's answers to disk unencrypted.
+log_selected_text = false

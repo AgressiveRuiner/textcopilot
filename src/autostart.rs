@@ -22,13 +22,15 @@ use windows::{
     core::PWSTR,
 };
 
+use crate::i18n::tr;
+
 pub const TASK_NAME: &str = "TextCopilot";
 
 #[derive(Debug, Error)]
 pub enum AutostartError {
-    #[error("не удалось запустить schtasks.exe: {0}")]
+    #[error("{text}: {0}", text = tr("не удалось запустить schtasks.exe", "could not run schtasks.exe", "schtasks.exe nu a putut fi pornit"))]
     Io(#[from] io::Error),
-    #[error("не удалось определить текущего пользователя: {0}")]
+    #[error("{text}: {0}", text = tr("не удалось определить текущего пользователя", "could not determine the current user", "utilizatorul curent nu a putut fi identificat"))]
     User(#[from] windows::core::Error),
     #[error("schtasks.exe: {0}")]
     Rejected(String),
@@ -87,13 +89,23 @@ fn parse_state(xml: &str, exe: &Path) -> State {
     }
 }
 
+/// Что делает программа, одной строкой.
+pub fn about() -> &'static str {
+    tr(
+        "TextCopilot: правка текста и перевод EN → RU/RO",
+        "TextCopilot: text correction and EN → RU/RO translation",
+        "TextCopilot: corectarea textului și traducere EN → RU/RO",
+    )
+}
+
 fn task_xml(sid: &str, exe: &Path) -> String {
     let exe = escape(&exe.to_string_lossy());
+    let description = about();
     format!(
         r#"<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>TextCopilot: правка текста и перевод EN → RU/RO</Description>
+    <Description>{description}</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>
@@ -145,7 +157,7 @@ fn succeed(output: &Output) -> Result<(), AutostartError> {
     }
     let message = decode(&output.stderr).trim().to_owned();
     Err(AutostartError::Rejected(if message.is_empty() {
-        format!("код {:?}", output.status.code())
+        format!("{} {:?}", tr("код", "exit code", "cod"), output.status.code())
     } else {
         message
     }))

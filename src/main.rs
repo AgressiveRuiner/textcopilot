@@ -6,7 +6,8 @@ use textcopilot::{
     app,
     autostart::{self, State, TASK_NAME},
     config::{Config, Paths},
-    log,
+    i18n::{self, tr},
+    log, trf,
 };
 use windows::{
     Win32::{
@@ -16,35 +17,62 @@ use windows::{
     core::{HSTRING, w},
 };
 
-const HELP: &str = "\
-TextCopilot: правка текста и перевод EN → RU/RO по горячей клавише
-
+fn help() -> String {
+    let options = tr(
+        "
   textcopilot.exe                      запустить в трее
   textcopilot.exe --install-autostart  запускать при входе в Windows
   textcopilot.exe --remove-autostart   убрать автозапуск
-  textcopilot.exe --status             показать состояние";
+  textcopilot.exe --status             показать состояние",
+        "
+  textcopilot.exe                      start in the tray
+  textcopilot.exe --install-autostart  start when you sign in to Windows
+  textcopilot.exe --remove-autostart   turn autostart off
+  textcopilot.exe --status             show the current state",
+        "
+  textcopilot.exe                      pornește în zona de notificare
+  textcopilot.exe --install-autostart  pornește la conectarea în Windows
+  textcopilot.exe --remove-autostart   dezactivează pornirea automată
+  textcopilot.exe --status             afișează starea",
+    );
+    format!("{}\n{options}", autostart::about())
+}
 
 fn main() -> ExitCode {
+    // При ошибке в config.toml остаётся язык Windows.
+    i18n::set(i18n::Setting::Auto);
+    if let Some(config) = Paths::resolve().ok().and_then(|p| Config::load(&p.config).ok()) {
+        i18n::set(config.language);
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args.as_slice() {
         [] => return start(),
         ["--install-autostart"] => console(|| {
             autostart::install().map_err(|e| e.to_string())?;
-            println!("Автозапуск включён, задача «{TASK_NAME}»");
+            println!(
+                "{}",
+                trf!(
+                    "Автозапуск включён, задача «{TASK_NAME}»",
+                    "Autostart is on, task “{TASK_NAME}”",
+                    "Pornirea automată este activată, sarcina „{TASK_NAME}”"
+                )
+            );
             Ok(())
         }),
         ["--remove-autostart"] => console(|| {
             autostart::remove().map_err(|e| e.to_string())?;
-            println!("Автозапуск выключен");
+            println!("{}", tr("Автозапуск выключен", "Autostart is off", "Pornirea automată este dezactivată"));
             Ok(())
         }),
         ["--status"] => console(status),
         ["--help" | "-h"] => console(|| {
-            println!("{HELP}");
+            println!("{}", help());
             Ok(())
         }),
-        _ => console(|| Err(format!("Неизвестные параметры\n\n{HELP}"))),
+        _ => console(|| {
+            Err(format!("{}\n\n{}", tr("Неизвестные параметры", "Unknown arguments", "Parametri necunoscuți"), help()))
+        }),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -66,21 +94,41 @@ fn console(command: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
 
 fn status() -> Result<(), String> {
     let paths = Paths::resolve().map_err(|e| e.to_string())?;
-    println!("Программа:  {}", if app::is_running() { "запущена" } else { "не запущена" });
-    let autostart = match autostart::state().map_err(|e| e.to_string())? {
-        State::Enabled => "включён".to_owned(),
-        State::Disabled => "задача выключена в Планировщике".to_owned(),
-        State::OtherExecutable(path) => format!("задача запускает другой файл: {path}"),
-        State::Missing => "выключен".to_owned(),
+    let running = if app::is_running() {
+        tr("запущена", "running", "pornit")
+    } else {
+        tr("не запущена", "not running", "oprit")
     };
-    println!("Автозапуск: {autostart}");
-    println!("Профиль:    {}", paths.profile.display());
-    println!("Конфиг:     {}", paths.config.display());
+    let line = |ru, en, ro, value: &str| println!("{:<18}{value}", tr(ru, en, ro));
+    line("Программа:", "Program:", "Program:", running);
+    let autostart = match autostart::state().map_err(|e| e.to_string())? {
+        State::Enabled => tr("включён", "on", "activată").to_owned(),
+        State::Disabled => tr(
+            "задача выключена в Планировщике",
+            "the task is disabled in Task Scheduler",
+            "sarcina este dezactivată în Task Scheduler",
+        )
+        .to_owned(),
+        State::OtherExecutable(path) => trf!(
+            "задача запускает другой файл: {path}",
+            "the task starts another file: {path}",
+            "sarcina pornește alt fișier: {path}"
+        ),
+        State::Missing => tr("выключен", "off", "dezactivată").to_owned(),
+    };
+    line("Автозапуск:", "Autostart:", "Pornire automată:", &autostart);
+    line("Профиль:", "Profile:", "Profil:", &paths.profile.display().to_string());
+    line("Конфиг:", "Config:", "Configurație:", &paths.config.display().to_string());
     if paths.config.exists() {
         Config::load(&paths.config).map_err(|e| e.to_string())?;
-        println!("            без ошибок");
+        line("", "", "", tr("без ошибок", "no errors", "fără erori"));
     } else {
-        println!("            появится при первом запуске");
+        line(
+            "",
+            "",
+            "",
+            tr("появится при первом запуске", "will be created on first start", "va fi creată la prima pornire"),
+        );
     }
     Ok(())
 }

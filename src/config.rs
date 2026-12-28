@@ -8,18 +8,27 @@ use std::{
 use serde::Deserialize;
 use thiserror::Error;
 
-/// Файл, который создаётся при первом запуске.
+use crate::i18n::{self, tr};
+
 pub const DEFAULT_TOML: &str = include_str!("../config.example.toml");
+
+/// Файл, который создаётся при первом запуске. Языки отличаются только пояснениями.
+pub fn default_toml() -> &'static str {
+    tr(DEFAULT_TOML, include_str!("../config.example.en.toml"), include_str!("../config.example.ro.toml"))
+}
 
 #[derive(Debug, Error)]
 pub enum ConfigError {
-    #[error("не удалось прочитать {path}: {source}")]
+    #[error("{text} {path}: {source}", text = tr("не удалось прочитать", "could not read", "nu s-a putut citi"))]
     Read { path: PathBuf, source: io::Error },
-    #[error("ошибка в config.toml: {0}")]
+    #[error("{text}: {0}", text = tr("ошибка в config.toml", "error in config.toml", "eroare în config.toml"))]
     Parse(String),
     #[error("config.toml: {0}")]
     Invalid(&'static str),
-    #[error("не найдена папка %APPDATA%")]
+    #[error(
+        "{}",
+        tr("не найдена папка %APPDATA%", "the %APPDATA% folder was not found", "folderul %APPDATA% nu a fost găsit")
+    )]
     NoAppData,
 }
 
@@ -51,6 +60,9 @@ pub enum Effort {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    /// Язык окон и меню, на перевод не влияет.
+    #[serde(default)]
+    pub language: i18n::Setting,
     pub targets: Vec<Target>,
     pub strict_two_languages: bool,
     pub excluded_processes: Vec<String>,
@@ -182,27 +194,55 @@ impl Config {
     fn validate(&self) -> Result<(), ConfigError> {
         let has = |t| self.targets.contains(&t);
         if self.targets.len() != 2 || !has(Target::Ru) || !has(Target::Ro) {
-            return Err(ConfigError::Invalid("targets должен быть ровно [\"ru\", \"ro\"]"));
+            return Err(ConfigError::Invalid(tr(
+                "targets должен быть ровно [\"ru\", \"ro\"]",
+                "targets must be exactly [\"ru\", \"ro\"]",
+                "targets trebuie să fie exact [\"ru\", \"ro\"]",
+            )));
         }
         if !self.strict_two_languages {
-            return Err(ConfigError::Invalid("strict_two_languages нельзя отключить: третий язык запрещён"));
+            return Err(ConfigError::Invalid(tr(
+                "strict_two_languages нельзя отключить: третий язык запрещён",
+                "strict_two_languages cannot be turned off: a third language is forbidden",
+                "strict_two_languages nu poate fi dezactivat: a treia limbă este interzisă",
+            )));
         }
         if self.hotkeys.process.trim().is_empty() {
-            return Err(ConfigError::Invalid("hotkeys.process не может быть пустой"));
+            return Err(ConfigError::Invalid(tr(
+                "hotkeys.process не может быть пустой",
+                "hotkeys.process cannot be empty",
+                "hotkeys.process nu poate fi gol",
+            )));
         }
         if self.engine.model.trim().is_empty() {
-            return Err(ConfigError::Invalid("engine.model не может быть пустой"));
+            return Err(ConfigError::Invalid(tr(
+                "engine.model не может быть пустой",
+                "engine.model cannot be empty",
+                "engine.model nu poate fi gol",
+            )));
         }
         if !(1..=50_000).contains(&self.behavior.max_chars) {
-            return Err(ConfigError::Invalid("behavior.max_chars: от 1 до 50000"));
+            return Err(ConfigError::Invalid(tr(
+                "behavior.max_chars: от 1 до 50000",
+                "behavior.max_chars: from 1 to 50000",
+                "behavior.max_chars: de la 1 la 50000",
+            )));
         }
         if !(5..=600).contains(&self.engine.timeout_secs) {
-            return Err(ConfigError::Invalid("engine.timeout_secs: от 5 до 600"));
+            return Err(ConfigError::Invalid(tr(
+                "engine.timeout_secs: от 5 до 600",
+                "engine.timeout_secs: from 5 to 600",
+                "engine.timeout_secs: de la 5 la 600",
+            )));
         }
         if !(50..=10_000).contains(&self.behavior.copy_timeout_ms)
             || !(50..=10_000).contains(&self.behavior.paste_settle_ms)
         {
-            return Err(ConfigError::Invalid("behavior.copy_timeout_ms и paste_settle_ms: от 50 до 10000"));
+            return Err(ConfigError::Invalid(tr(
+                "behavior.copy_timeout_ms и paste_settle_ms: от 50 до 10000",
+                "behavior.copy_timeout_ms and paste_settle_ms: from 50 to 10000",
+                "behavior.copy_timeout_ms și paste_settle_ms: de la 50 la 10000",
+            )));
         }
         Ok(())
     }
@@ -265,7 +305,7 @@ impl Paths {
             fs::create_dir_all(dir)?;
         }
         if !self.config.exists() {
-            fs::write(&self.config, DEFAULT_TOML)?;
+            fs::write(&self.config, default_toml())?;
         }
         Ok(())
     }
@@ -287,6 +327,23 @@ mod tests {
         assert_eq!(c.logging, Logging::default());
         assert_eq!(c.typing, Typing::default());
         assert!(!c.logging.log_selected_text);
+    }
+
+    #[test]
+    fn translated_examples_have_the_same_values() {
+        let russian = Config::parse(DEFAULT_TOML).unwrap();
+        for text in [include_str!("../config.example.en.toml"), include_str!("../config.example.ro.toml")] {
+            assert_eq!(Config::parse(text).unwrap(), russian);
+        }
+    }
+
+    #[test]
+    fn interface_language_is_separate_from_targets() {
+        assert_eq!(Config::parse(DEFAULT_TOML).unwrap().language, i18n::Setting::Auto);
+        let old = DEFAULT_TOML.replace("language = \"auto\"", "");
+        assert_eq!(Config::parse(&old).unwrap().language, i18n::Setting::Auto);
+        let german = DEFAULT_TOML.replace("language = \"auto\"", "language = \"de\"");
+        assert!(Config::parse(&german).is_err());
     }
 
     #[test]

@@ -1,7 +1,8 @@
 //! Значок в системном трее и его меню.
 
-use std::sync::Arc;
+use std::{cell::Cell, sync::Arc};
 
+use crate::i18n::tr;
 use tray_icon::{
     Icon, TrayIcon, TrayIconBuilder,
     menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem},
@@ -30,6 +31,11 @@ pub struct Tray {
     pause: MenuItem,
     layout: CheckMenuItem,
     autostart: MenuItem,
+    config: MenuItem,
+    profile: MenuItem,
+    exit: MenuItem,
+    /// `None`, пока состояние автозапуска проверяется.
+    autostart_enabled: Cell<Option<bool>>,
 }
 
 const ITEMS: [(&str, Command); 6] = [
@@ -43,18 +49,21 @@ const ITEMS: [(&str, Command); 6] = [
 
 impl Tray {
     pub fn new(on_command: impl Fn(Command) + Send + Sync + 'static) -> Result<Self, String> {
-        let pause = MenuItem::with_id("pause", "Пауза", true, None);
-        let autostart = MenuItem::with_id("autostart", "Автозапуск: проверяю…", false, None);
-        let layout = CheckMenuItem::with_id("layout", "Исправлять раскладку при наборе", true, false, None);
+        // Тексты ставит `translate`.
+        let item = |id: &str, enabled: bool| MenuItem::with_id(id, "", enabled, None);
+        let pause = item("pause", true);
+        let autostart = item("autostart", false);
+        let layout = CheckMenuItem::with_id("layout", "", true, false, None);
+        let (config, profile, exit) = (item("config", true), item("profile", true), item("exit", true));
         let menu = Menu::with_items(&[
             &pause,
             &layout,
             &autostart,
             &PredefinedMenuItem::separator(),
-            &MenuItem::with_id("config", "Открыть config.toml", true, None),
-            &MenuItem::with_id("profile", "Открыть профиль стиля", true, None),
+            &config,
+            &profile,
             &PredefinedMenuItem::separator(),
-            &MenuItem::with_id("exit", "Выход", true, None),
+            &exit,
         ])
         .map_err(|e| e.to_string())?;
 
@@ -70,7 +79,35 @@ impl Tray {
             .with_icon(draw(Status::Active)?)
             .build()
             .map_err(|e| e.to_string())?;
-        Ok(Self { icon, pause, layout, autostart })
+        let tray = Self { icon, pause, layout, autostart, config, profile, exit, autostart_enabled: Cell::new(None) };
+        tray.translate();
+        tray.set_status(Status::Active, "");
+        Ok(tray)
+    }
+
+    /// Пункты меню на текущем языке. Паузу и подсказку обновляет `set_status`.
+    pub fn translate(&self) {
+        self.layout.set_text(tr(
+            "Исправлять раскладку при наборе",
+            "Fix the keyboard layout while typing",
+            "Corectează aranjamentul tastaturii la tastare",
+        ));
+        self.config.set_text(tr("Открыть config.toml", "Open config.toml", "Deschide config.toml"));
+        self.profile.set_text(tr("Открыть профиль стиля", "Open style profile", "Deschide profilul de stil"));
+        self.exit.set_text(tr("Выход", "Exit", "Ieșire"));
+        self.autostart.set_text(match self.autostart_enabled.get() {
+            None => tr("Автозапуск: проверяю…", "Autostart: checking…", "Pornire automată: se verifică…"),
+            Some(true) => tr(
+                "Выключить автозапуск (Task Scheduler)",
+                "Turn off autostart (Task Scheduler)",
+                "Dezactivează pornirea automată (Task Scheduler)",
+            ),
+            Some(false) => tr(
+                "Включить автозапуск (Task Scheduler)",
+                "Turn on autostart (Task Scheduler)",
+                "Activează pornirea automată (Task Scheduler)",
+            ),
+        });
     }
 
     pub fn set_status(&self, status: Status, detail: &str) {
@@ -78,10 +115,10 @@ impl Tray {
             let _ = self.icon.set_icon(Some(icon));
         }
         let state = match status {
-            Status::Active => "активен",
-            Status::Working => "обрабатываю текст…",
-            Status::Paused => "на паузе",
-            Status::Error => "ошибка",
+            Status::Active => tr("активен", "active", "activ"),
+            Status::Working => tr("обрабатываю текст…", "processing text…", "se prelucrează textul…"),
+            Status::Paused => tr("на паузе", "paused", "în pauză"),
+            Status::Error => tr("ошибка", "error", "eroare"),
         };
         let mut tip = format!("TextCopilot: {state}");
         if !detail.is_empty() {
@@ -91,7 +128,11 @@ impl Tray {
         // Windows показывает не больше 127 символов.
         let tip: String = tip.chars().take(127).collect();
         let _ = self.icon.set_tooltip(Some(tip));
-        self.pause.set_text(if status == Status::Paused { "Возобновить" } else { "Пауза" });
+        self.pause.set_text(if status == Status::Paused {
+            tr("Возобновить", "Resume", "Reia")
+        } else {
+            tr("Пауза", "Pause", "Pauză")
+        });
     }
 
     pub fn set_layout(&self, enabled: bool) {
@@ -100,11 +141,8 @@ impl Tray {
 
     pub fn set_autostart(&self, enabled: bool) {
         self.autostart.set_enabled(true);
-        self.autostart.set_text(if enabled {
-            "Выключить автозапуск (Task Scheduler)"
-        } else {
-            "Включить автозапуск (Task Scheduler)"
-        });
+        self.autostart_enabled.set(Some(enabled));
+        self.translate();
     }
 }
 

@@ -35,12 +35,13 @@ use crate::{
     feedback::{self, Insertion, Watcher},
     foreground::{self, KEY_Z, Target},
     hotkey::{Action, Hotkeys},
+    i18n::{self, tr},
     lang_detect::{self, Lang},
     log,
     popup::{Choice, Content, Popup, TIMER_CLOSE, TIMER_CONFIG, WM_WAKE},
     style::{Feedback, StyleStore},
     tray::{Command, Status, Tray},
-    typing,
+    trf, typing,
 };
 
 const MUTEX: PCWSTR = w!("Local\\TextCopilot");
@@ -257,7 +258,13 @@ impl Ui {
         if let Err(e) = result {
             log::event(&format!("config.toml: {e}"));
             self.show(&Content::Message {
-                text: "Не удалось сохранить настройку".into(), error: true
+                text: tr(
+                    "Не удалось сохранить настройку",
+                    "Could not save the setting",
+                    "Setarea nu a putut fi salvată",
+                )
+                .into(),
+                error: true,
             });
         }
         self.reload_config();
@@ -278,6 +285,8 @@ impl Ui {
         self.config_time = modified(&self.paths.config);
         match Config::load(&self.paths.config) {
             Ok(config) => {
+                i18n::set(config.language);
+                self.tray.translate();
                 log::configure(self.paths.log.clone(), config.logging.clone());
                 let config = Arc::new(config);
                 self.config = Some(config.clone());
@@ -303,7 +312,10 @@ impl Ui {
             Some(config) if !self.paused => {
                 if let Err(e) = self.hotkeys.apply(&config.hotkeys) {
                     log::event(&format!("горячие клавиши: {e}"));
-                    self.show(&Content::Message { text: format!("Горячие клавиши: {e}"), error: true });
+                    self.show(&Content::Message {
+                        text: trf!("Горячие клавиши: {e}", "Hotkeys: {e}", "Combinații de taste: {e}"),
+                        error: true,
+                    });
                     self.hotkey_error = Some(e);
                 }
             }
@@ -478,20 +490,22 @@ impl Worker {
     async fn process(&mut self, config: &Config, target: Target) -> Result<(), String> {
         self.pending = None;
         let Some(raw) = self.copy(config)? else {
-            message("Сначала выделите текст", false);
+            message(tr("Сначала выделите текст", "Select some text first", "Selectați mai întâi un text"), false);
             return Ok(());
         };
         let selection = Selection { target, raw };
         let text = selection.core();
         let length = text.chars().count();
         if length == 0 {
-            message("Сначала выделите текст", false);
+            message(tr("Сначала выделите текст", "Select some text first", "Selectați mai întâi un text"), false);
             return Ok(());
         }
         if length > config.behavior.max_chars {
-            return Err(format!(
-                "Выделено {length} символов, а предел {} (behavior.max_chars)",
-                config.behavior.max_chars
+            let limit = config.behavior.max_chars;
+            return Err(trf!(
+                "Выделено {length} символов, а предел {limit} (behavior.max_chars)",
+                "{length} characters selected, the limit is {limit} (behavior.max_chars)",
+                "Sunt selectate {length} caractere, limita este {limit} (behavior.max_chars)"
             ));
         }
         report(Report::Working);
@@ -534,7 +548,14 @@ impl Worker {
         log::sensitive("ответ", &raw_answer);
 
         match &outcome {
-            Outcome::Unsupported => message("Поддерживаются только английский, русский и румынский", false),
+            Outcome::Unsupported => message(
+                tr(
+                    "Поддерживаются только английский, русский и румынский",
+                    "Only English, Russian and Romanian are supported",
+                    "Sunt acceptate doar engleza, rusa și româna",
+                ),
+                false,
+            ),
             Outcome::Translated { ru, ro } => {
                 report(Report::Show(Content::Translation { ru: ru.clone(), ro: ro.clone() }));
                 self.pending = Some(Pending { selection, outcome });
@@ -546,15 +567,23 @@ impl Worker {
                     log::event(&format!("частые слова: {e}"));
                 }
                 if fixed.trim() == text {
-                    message("Исправлять нечего", false);
+                    message(tr("Исправлять нечего", "Nothing to correct", "Nu este nimic de corectat"), false);
                     return Ok(());
                 }
                 let note = match config.behavior.fix_mode {
                     FixMode::Preview => "",
                     FixMode::Replace => match self.replace(config, &selection, fixed, *lang, true)? {
                         Replace::Done => return Ok(()),
-                        Replace::WindowChanged => "Активное окно сменилось, текст не заменён",
-                        Replace::SelectionChanged => "Выделение изменилось, текст не заменён",
+                        Replace::WindowChanged => tr(
+                            "Активное окно сменилось, текст не заменён",
+                            "The active window changed, the text was not replaced",
+                            "Fereastra activă s-a schimbat, textul nu a fost înlocuit",
+                        ),
+                        Replace::SelectionChanged => tr(
+                            "Выделение изменилось, текст не заменён",
+                            "The selection changed, the text was not replaced",
+                            "Selecția s-a schimbat, textul nu a fost înlocuit",
+                        ),
                     },
                 };
                 report(Report::Show(Content::Fix {
@@ -632,7 +661,14 @@ impl Worker {
         };
         if !matches!(replaced, Replace::Done) {
             put(text.trim())?;
-            message("Исходный текст больше не выделен. Результат скопирован в буфер обмена", false);
+            message(
+                tr(
+                    "Исходный текст больше не выделен. Результат скопирован в буфер обмена",
+                    "The original text is no longer selected. The result was copied to the clipboard",
+                    "Textul inițial nu mai este selectat. Rezultatul a fost copiat în clipboard",
+                ),
+                false,
+            );
         }
         Ok(())
     }
@@ -652,12 +688,12 @@ impl Worker {
         }
         let limit = Duration::from_secs(config.behavior.undo_window_secs);
         let Some(last) = self.last.take_if(|l| l.target == target && l.at.elapsed() < limit) else {
-            message("Здесь нечего откатывать", false);
+            message(tr("Здесь нечего откатывать", "Nothing to undo here", "Nu este nimic de anulat aici"), false);
             return Ok(());
         };
         self.watcher.discard();
         if !foreground::wait_for_modifiers() || !foreground::press_ctrl(KEY_Z) {
-            return Err("Не удалось нажать Ctrl+Z".into());
+            return Err(tr("Не удалось нажать Ctrl+Z", "Could not press Ctrl+Z", "Nu s-a putut apăsa Ctrl+Z").into());
         }
         if let Some(original) = &last.insertion.original {
             let Insertion { inserted, lang, .. } = &last.insertion;
@@ -672,11 +708,25 @@ impl Worker {
 
     fn learn(&mut self, config: &Config, _target: Target) -> Result<(), String> {
         let Some(Last { insertion, .. }) = &self.last else {
-            message("Сначала исправьте или переведите какой-нибудь текст", false);
+            message(
+                tr(
+                    "Сначала исправьте или переведите какой-нибудь текст",
+                    "Correct or translate some text first",
+                    "Corectați sau traduceți mai întâi un text",
+                ),
+                false,
+            );
             return Ok(());
         };
         let Some(preferred) = self.copy(config)? else {
-            message("Выделите свой вариант текста и нажмите ещё раз", false);
+            message(
+                tr(
+                    "Выделите свой вариант текста и нажмите ещё раз",
+                    "Select your version of the text and press again",
+                    "Selectați varianta dvs. de text și apăsați din nou",
+                ),
+                false,
+            );
             return Ok(());
         };
         self.watcher.discard(); // эта же правка не должна засчитаться дважды
@@ -686,8 +736,9 @@ impl Worker {
             .map_err(|e| capitalize(&e.to_string()))?;
         message(
             match n {
-                0 => "Новых предпочтений не нашлось".to_owned(),
-                n => format!("Запомнил. Предпочтений: {n}"),
+                0 => tr("Новых предпочтений не нашлось", "No new preferences found", "Nu s-au găsit preferințe noi")
+                    .to_owned(),
+                n => trf!("Запомнил. Предпочтений: {n}", "Remembered. Preferences: {n}", "Am reținut. Preferințe: {n}"),
             },
             false,
         );
@@ -710,7 +761,7 @@ impl Worker {
             _ => autostart::install(),
         });
         if let Err(e) = result {
-            message(format!("Автозапуск: {e}"), true);
+            message(trf!("Автозапуск: {e}", "Autostart: {e}", "Pornire automată: {e}"), true);
         }
         self.report_autostart();
     }

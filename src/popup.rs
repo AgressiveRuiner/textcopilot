@@ -6,19 +6,21 @@ use windows::{
     Win32::{
         Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
         Graphics::{
-            Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute},
+            Dwm::{DWMWA_BORDER_COLOR, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute},
             Gdi::{
-                COLOR_BTNFACE, CreateFontIndirectW, DeleteObject, GetMonitorInfoW, HBRUSH, HFONT, LOGFONTW,
-                MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
+                BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateFontIndirectW, DC_BRUSH, DIB_RGB_COLORS, DT_CENTER,
+                DT_END_ELLIPSIS, DT_SINGLELINE, DT_VCENTER, DeleteObject, DrawTextW, FillRect, GetMonitorInfoW,
+                GetStockObject, HBRUSH, HDC, HFONT, LOGFONTW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
+                SetBkColor, SetBkMode, SetDCBrushColor, SetDIBitsToDevice, SetTextColor, TRANSPARENT,
             },
         },
         System::LibraryLoader::{GetModuleHandleW, LoadLibraryW},
         UI::{
             Controls::RichEdit::{
                 CFE_BOLD, CFE_EFFECTS, CFE_STRIKEOUT, CFM_BOLD, CFM_COLOR, CFM_STRIKEOUT, CHARFORMATW,
-                EM_SETCHARFORMAT, SCF_SELECTION,
+                EM_SETBKGNDCOLOR, EM_SETCHARFORMAT, SCF_SELECTION,
             },
-            Controls::{EM_POSFROMCHAR, EM_REPLACESEL, EM_SETSEL},
+            Controls::{DRAWITEMSTRUCT, EM_POSFROMCHAR, EM_REPLACESEL, EM_SETSEL, ODS_SELECTED, SetWindowTheme},
             HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
             Input::KeyboardAndMouse::{MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey, VK_ESCAPE},
             WindowsAndMessaging::*,
@@ -30,6 +32,7 @@ use windows::{
 use crate::{
     app::{UiEvent, post},
     i18n::tr,
+    look::{self, Palette},
     style::{Piece, diff},
 };
 
@@ -71,17 +74,16 @@ struct Run {
     effects: CFE_EFFECTS,
 }
 
-const BLACK: u32 = 0x00_1F_1F_1F;
-const GREY: u32 = 0x00_70_70_70;
-const RED: u32 = 0x00_28_28_C4; // BGR
-const GREEN: u32 = 0x00_30_80_1A;
+fn colorref(rgb: u32) -> COLORREF {
+    COLORREF((rgb & 0xFF) << 16 | rgb & 0xFF00 | rgb >> 16 & 0xFF)
+}
 
 fn run(text: impl Into<String>, color: u32) -> Run {
     Run { text: text.into(), color, effects: CFE_EFFECTS(0) }
 }
 
-fn heading(text: &str) -> Run {
-    Run { text: text.into(), color: GREY, effects: CFE_BOLD }
+fn heading(text: &str, look: &Palette) -> Run {
+    Run { text: text.into(), color: look.dim, effects: CFE_BOLD }
 }
 
 impl Popup {
@@ -96,7 +98,6 @@ impl Popup {
                 lpfnWndProc: Some(window_proc),
                 hInstance: instance,
                 hCursor: LoadCursorW(None, IDC_ARROW)?,
-                hbrBackground: HBRUSH((COLOR_BTNFACE.0 as usize + 1) as *mut _),
                 lpszClassName: w!("TextCopilotPopup"),
                 ..Default::default()
             };
@@ -105,7 +106,7 @@ impl Popup {
                 WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
                 class.lpszClassName,
                 w!("TextCopilot"),
-                WS_POPUP | WS_BORDER | WS_CLIPCHILDREN,
+                WS_POPUP | WS_CLIPCHILDREN,
                 0,
                 0,
                 0,
@@ -156,12 +157,21 @@ impl Popup {
 
     pub fn show(&mut self, content: &Content, timeout_secs: u32) -> windows::core::Result<()> {
         self.hide();
-        let (runs, buttons, hint) = describe(content);
+        let look = look::current();
+        let (runs, buttons, hint) = describe(content, look);
         let seconds = match content {
             Content::Message { .. } => 6,
             _ => timeout_secs,
         };
         unsafe {
+            // На Windows 10 атрибута нет, и это не ошибка.
+            let border = colorref(look.selected);
+            let _ = DwmSetWindowAttribute(
+                self.window,
+                DWMWA_BORDER_COLOR,
+                (&raw const border).cast(),
+                size_of_val(&border) as u32,
+            );
             let mut cursor = POINT::default();
             let _ = GetCursorPos(&mut cursor);
             let monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
@@ -184,6 +194,10 @@ impl Popup {
                 0,
                 font,
             )?;
+            SendMessageW(edit, EM_SETBKGNDCOLOR, Some(WPARAM(0)), Some(LPARAM(colorref(look.background).0 as isize)));
+            // Полоса прокрутки длинного текста.
+            let scrollbar = if look == &look::DARK { w!("DarkMode_Explorer") } else { w!("Explorer") };
+            let _ = SetWindowTheme(edit, scrollbar, None);
             fill(edit, &runs);
             let text_height = (bottom_of_text(edit) + px(24)).clamp(px(40), px(320));
             SetWindowPos(edit, None, 0, 0, inner, text_height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)?;
@@ -194,14 +208,17 @@ impl Popup {
             let button_width = ((inner - gap * (count - 1)) / count).min(px(140));
             for (i, (label, choice)) in buttons.iter().enumerate() {
                 let x = pad + (button_width + gap) * i as i32;
-                self.child(
+                let button = self.child(
                     w!("BUTTON"),
                     label,
-                    WINDOW_STYLE(BS_PUSHBUTTON as u32),
+                    WINDOW_STYLE(BS_OWNERDRAW as u32),
                     RECT { left: x, top: y, right: button_width, bottom: px(30) },
                     FIRST_BUTTON + i,
                     font,
                 )?;
+                // Главную кнопку `draw_button` закрашивает акцентом.
+                let main = i == 0 && *choice != Choice::Close;
+                SetWindowLongPtrW(button, GWLP_USERDATA, main.into());
                 self.choices.push(*choice);
             }
             y += px(30) + gap;
@@ -219,7 +236,7 @@ impl Popup {
 
             // Рядом с курсором, но целиком в пределах монитора.
             let area = info.rcWork;
-            let height = y + 2;
+            let height = y;
             let x = (cursor.x + px(12)).min(area.right - width).max(area.left);
             let mut top = cursor.y + px(16);
             if top + height > area.bottom {
@@ -285,10 +302,15 @@ impl Popup {
     }
 }
 
-fn describe(content: &Content) -> (Vec<Run>, Vec<(&'static str, Choice)>, &'static str) {
+fn describe(content: &Content, look: &Palette) -> (Vec<Run>, Vec<(&'static str, Choice)>, &'static str) {
     match content {
         Content::Translation { ru, ro } => (
-            vec![heading("RU\n"), run(format!("{}\n\n", ru.trim()), BLACK), heading("RO\n"), run(ro.trim(), BLACK)],
+            vec![
+                heading("RU\n", look),
+                run(format!("{}\n\n", ru.trim()), look.text),
+                heading("RO\n", look),
+                run(ro.trim(), look.text),
+            ],
             vec![
                 (tr("Вставить RU", "Insert RU", "Inserează RU"), Choice::InsertRu),
                 (tr("Вставить RO", "Insert RO", "Inserează RO"), Choice::InsertRo),
@@ -303,12 +325,12 @@ fn describe(content: &Content) -> (Vec<Run>, Vec<(&'static str, Choice)>, &'stat
         Content::Fix { original, fixed, note } => {
             let mut runs = Vec::new();
             if !note.is_empty() {
-                runs.push(heading(&format!("{note}\n")));
+                runs.push(heading(&format!("{note}\n"), look));
             }
             runs.extend(diff(original.trim(), fixed.trim()).into_iter().map(|piece| match piece {
-                Piece::Same(s) => run(s, BLACK),
-                Piece::Added(s) => run(s, GREEN),
-                Piece::Removed(s) => Run { text: s, color: RED, effects: CFE_STRIKEOUT },
+                Piece::Same(s) => run(s, look.text),
+                Piece::Added(s) => run(s, look.good),
+                Piece::Removed(s) => Run { text: s, color: look.error, effects: CFE_STRIKEOUT },
             }));
             (
                 runs,
@@ -325,7 +347,7 @@ fn describe(content: &Content) -> (Vec<Run>, Vec<(&'static str, Choice)>, &'stat
             )
         }
         Content::Message { text, error } => (
-            vec![run(text.as_str(), if *error { RED } else { BLACK })],
+            vec![run(text.as_str(), if *error { look.error } else { look.text })],
             vec![(tr("Закрыть", "Close", "Închide"), Choice::Close)],
             "",
         ),
@@ -338,7 +360,7 @@ unsafe fn fill(edit: HWND, runs: &[Run]) {
             cbSize: size_of::<CHARFORMATW>() as u32,
             dwMask: CFM_COLOR | CFM_BOLD | CFM_STRIKEOUT,
             dwEffects: run.effects,
-            crTextColor: COLORREF(run.color),
+            crTextColor: colorref(run.color),
             ..Default::default()
         };
         let text = HSTRING::from(run.text.replace("\r\n", "\n").as_str());
@@ -352,6 +374,85 @@ unsafe fn fill(edit: HWND, runs: &[Run]) {
             );
             SendMessageW(edit, EM_REPLACESEL, Some(WPARAM(0)), Some(LPARAM(text.as_ptr() as isize)));
         }
+    }
+}
+
+/// Кисть нужного цвета. Она системная, удалять её не надо.
+unsafe fn brush(dc: HDC, rgb: u32) -> HBRUSH {
+    unsafe {
+        SetDCBrushColor(dc, colorref(rgb));
+        HBRUSH(GetStockObject(DC_BRUSH).0)
+    }
+}
+
+/// Цвет между `a` и `b`: доля `t` от 0 до 1.
+fn mix(a: u32, b: u32, t: f32) -> u32 {
+    let part = |shift: u32| {
+        let channel = |c: u32| (c >> shift & 0xFF) as f32;
+        ((channel(a) + (channel(b) - channel(a)) * t).round() as u32) << shift
+    };
+    part(16) | part(8) | part(0)
+}
+
+/// Прямоугольник с гладкими скруглёнными углами: GDI сам сглаживать не умеет.
+fn rounded(width: i32, height: i32, radius: f32, back: u32, front: u32) -> Vec<u32> {
+    let outside = |v: i32, size: i32| {
+        let v = v as f32 + 0.5;
+        (radius - v).max(v - (size as f32 - radius)).max(0.0)
+    };
+    (0..width * height)
+        .map(|i| {
+            let distance = outside(i % width, width).hypot(outside(i / width, height));
+            mix(back, front, (radius + 0.5 - distance).clamp(0.0, 1.0))
+        })
+        .collect()
+}
+
+unsafe fn draw_button(item: &DRAWITEMSTRUCT) {
+    let look = look::current();
+    unsafe {
+        let main = GetWindowLongPtrW(item.hwndItem, GWLP_USERDATA) != 0;
+        let (mut face, ink) = if main { (look.accent, look.on_accent) } else { (look.card, look.text) };
+        if item.itemState.0 & ODS_SELECTED.0 != 0 {
+            face = mix(face, look.background, 0.25);
+        }
+        let mut place = item.rcItem;
+        let (width, height) = (place.right - place.left, place.bottom - place.top);
+        if width <= 0 || height <= 0 {
+            return;
+        }
+        let pixels = rounded(width, height, height as f32 * 0.27, look.background, face);
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: width,
+                biHeight: -height,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        SetDIBitsToDevice(
+            item.hDC,
+            place.left,
+            place.top,
+            width as u32,
+            height as u32,
+            0,
+            0,
+            0,
+            height as u32,
+            pixels.as_ptr().cast(),
+            &info,
+            DIB_RGB_COLORS,
+        );
+        let mut label = [0u16; 64];
+        let length = GetWindowTextW(item.hwndItem, &mut label) as usize;
+        SetBkMode(item.hDC, TRANSPARENT);
+        SetTextColor(item.hDC, colorref(ink));
+        DrawTextW(item.hDC, &mut label[..length], &mut place, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
 }
 
@@ -370,6 +471,24 @@ unsafe fn bottom_of_text(edit: HWND) -> i32 {
 unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match message {
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
+        WM_ERASEBKGND => unsafe {
+            let dc = HDC(wparam.0 as *mut _);
+            let mut area = RECT::default();
+            let _ = GetClientRect(window, &mut area);
+            FillRect(dc, &area, brush(dc, look::current().background));
+            return LRESULT(1);
+        },
+        // Подсказка под кнопками.
+        WM_CTLCOLORSTATIC => unsafe {
+            let (dc, look) = (HDC(wparam.0 as *mut _), look::current());
+            SetTextColor(dc, colorref(look.dim));
+            SetBkColor(dc, colorref(look.background));
+            return LRESULT(brush(dc, look.background).0 as isize);
+        },
+        WM_DRAWITEM => unsafe {
+            draw_button(&*(lparam.0 as *const DRAWITEMSTRUCT));
+            return LRESULT(1);
+        },
         WM_COMMAND => {
             // Младшее слово — номер кнопки, старшее — BN_CLICKED (0).
             let id = wparam.0 & 0xFFFF;
@@ -397,4 +516,24 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
         _ => {}
     }
     unsafe { DefWindowProcW(window, message, wparam, lparam) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colours_go_to_windows_in_its_own_order() {
+        assert_eq!(colorref(0xD97757).0, 0x5777D9);
+        assert_eq!(mix(0x000000, 0xFF8040, 0.5), 0x804020);
+    }
+
+    #[test]
+    fn button_has_smooth_round_corners() {
+        let pixels = rounded(40, 20, 6.0, 0x000000, 0xFFFFFF);
+        assert_eq!(pixels.len(), 800);
+        assert_eq!((pixels[0], pixels[799]), (0x000000, 0x000000));
+        assert_eq!((pixels[20], pixels[10 * 40]), (0xFFFFFF, 0xFFFFFF));
+        assert!(pixels.iter().any(|p| (1..0xFF).contains(&(p & 0xFF))));
+    }
 }

@@ -10,7 +10,7 @@
 ![Rust 1.95+](https://img.shields.io/badge/Rust-1.95%2B-B7410E)
 [![Licență MIT](https://img.shields.io/badge/Licen%C8%9B%C4%83-MIT-green)](LICENSE)
 
-<img src="docs/translate.png" width="640" alt="Text în engleză selectat și o fereastră cu traducerile în rusă și română">
+<img src="docs/translate.png" width="460" alt="O fereastră întunecată cu traducerile în rusă și română">
 
 </div>
 
@@ -29,7 +29,7 @@ corectați sau să traduceți un text, selectați-l și apăsați `Ctrl+Shift+Y`
 - **Protejează clipboardul.** Conținutul anterior revine după fiecare operație.
 - **Nu păstrează textele.** Jurnalul conține doar limba, lungimea și ora.
 
-<p align="center"><img src="docs/preview.png" width="462" alt="Previzualizarea corecturilor: textul șters este tăiat cu roșu, cel adăugat este verde"></p>
+<p align="center"><img src="docs/preview.png" width="460" alt="Previzualizarea corecturilor: textul șters este tăiat cu roșu, cel adăugat este verde"></p>
 
 **Cuprins:** [Limba](#limba) · [Taste](#taste) · [Aranjament](#aranjamentul-la-tastare) · [Compilare](#compilare) · [Acces la API](#acces-la-api) · [Pornire automată](#pornire-automată) ·
 [Profilul de stil](#profilul-de-stil) · [Confidențialitate](#confidențialitate) · [Limitări](#limitări)
@@ -41,6 +41,10 @@ corectați sau să traduceți un text, selectați-l și apăsați `Ctrl+Shift+Y`
 Ferestrele, meniurile și mesajele sunt în română, rusă sau engleză. Implicit programul folosește limba Windows, iar pentru orice altă limbă folosește engleza. Ca să alegeți singur, scrieți `language = "ro"` (sau `"ru"`, `"en"`) în `config.toml`.
 
 Setarea nu influențează traducerea: din engleză se traduce întotdeauna doar în rusă și română.
+
+## Aspect
+
+Culorile provin din tema [„Clay”](https://github.com/AgressiveRuiner/winrust-clay): fundal gri închis și accent teracotă. Dacă aplicațiile Windows sunt setate pe modul luminos, și fereastra este luminoasă.
 
 ## Taste
 

@@ -12,6 +12,7 @@ pub mod hotkey;
 pub mod i18n;
 pub mod lang_detect;
 pub mod log;
+pub mod look;
 pub mod popup;
 pub mod style;
 pub mod tray;

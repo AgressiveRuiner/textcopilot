@@ -49,6 +49,7 @@ const ITEMS: [(&str, Command); 6] = [
 
 impl Tray {
     pub fn new(on_command: impl Fn(Command) + Send + Sync + 'static) -> Result<Self, String> {
+        crate::look::follow_dark_menus();
         // Тексты ставит `translate`.
         let item = |id: &str, enabled: bool| MenuItem::with_id(id, "", enabled, None);
         let pause = item("pause", true);
@@ -146,22 +147,28 @@ impl Tray {
     }
 }
 
-/// Цветной круг с буквой «T»: зелёный, синий, серый или красный.
+/// Плитка с буквой «T»: терракотовая, за работой зелёная, на паузе серая. При ошибке жёлтая с «!».
 fn draw(status: Status) -> Result<Icon, String> {
     const SIZE: i32 = 32;
-    let color = match status {
-        Status::Active => [0x2E, 0xA0, 0x43],
-        Status::Working => [0x1F, 0x6F, 0xEB],
-        Status::Paused => [0x8B, 0x94, 0x9E],
-        Status::Error => [0xDA, 0x36, 0x33],
+    let (tile, ink) = match status {
+        Status::Active => ([0xD9, 0x77, 0x57], [0xFF; 3]),
+        Status::Working => ([0x2E, 0x9E, 0x36], [0xFF; 3]),
+        Status::Paused => ([0x7A, 0x7A, 0x7A], [0xFF; 3]),
+        Status::Error => ([0xF2, 0xB8, 0x3B], [0x19; 3]),
     };
     let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
     for y in 0..SIZE {
         for x in 0..SIZE {
-            let (dx, dy) = (x as f32 - 15.5, y as f32 - 15.5);
-            let coverage = (15.5 - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0);
-            let letter = (8..12).contains(&y) && (8..24).contains(&x) || (8..25).contains(&y) && (14..18).contains(&x);
-            rgba.extend(if letter { [0xFF; 3] } else { color });
+            const RADIUS: f32 = 8.0;
+            let outside = |v: i32| (RADIUS - 0.5 - v as f32).max(v as f32 + 0.5 - (SIZE as f32 - RADIUS)).max(0.0);
+            let coverage = (RADIUS + 0.5 - outside(x).hypot(outside(y))).clamp(0.0, 1.0);
+            let stem = (14..18).contains(&x);
+            let sign = if status == Status::Error {
+                stem && ((7..19).contains(&y) || (21..25).contains(&y))
+            } else {
+                stem && (8..25).contains(&y) || (8..12).contains(&y) && (8..24).contains(&x)
+            };
+            rgba.extend(if sign { ink } else { tile });
             rgba.push((coverage * 255.0) as u8);
         }
     }

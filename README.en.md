@@ -10,7 +10,7 @@
 ![Rust 1.95+](https://img.shields.io/badge/Rust-1.95%2B-B7410E)
 [![MIT license](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
-<img src="docs/translate.png" width="640" alt="Selected English text and a window with Russian and Romanian translations">
+<img src="docs/translate.png" width="460" alt="A dark window with Russian and Romanian translations">
 
 </div>
 
@@ -29,7 +29,7 @@ correct or translate text, select it and press `Ctrl+Shift+Y`:
 - **Respects the clipboard.** Its previous contents come back after every operation.
 - **Does not keep texts.** The log has only the language, length and time.
 
-<p align="center"><img src="docs/preview.png" width="462" alt="Preview of corrections: removed text is struck through in red, added text is green"></p>
+<p align="center"><img src="docs/preview.png" width="460" alt="Preview of corrections: removed text is struck through in red, added text is green"></p>
 
 **Contents:** [Language](#language) · [Hotkeys](#hotkeys) · [Layout](#layout-while-typing) · [Building](#building) · [API access](#api-access) · [Autostart](#autostart) ·
 [Style profile](#style-profile) · [Privacy](#privacy) · [Limitations](#limitations)
@@ -41,6 +41,10 @@ correct or translate text, select it and press `Ctrl+Shift+Y`:
 Windows, menus and messages are in English, Russian or Romanian. By default the program follows the language of Windows; for any other language it uses English. To choose one yourself, set `language = "en"` (or `"ru"`, `"ro"`) in `config.toml`.
 
 This setting does not affect translation: English is always translated into Russian and Romanian only.
+
+## Look
+
+The colours come from the [“Clay” theme](https://github.com/AgressiveRuiner/winrust-clay): a dark grey background and a terracotta accent. When Windows apps are set to light, the window is light too.
 
 ## Hotkeys
 

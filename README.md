@@ -7,6 +7,7 @@
 [![CI](https://github.com/AgressiveRuiner/textcopilot/actions/workflows/ci.yml/badge.svg)](https://github.com/AgressiveRuiner/textcopilot/actions/workflows/ci.yml)
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
 ![Rust 1.95+](https://img.shields.io/badge/Rust-1.95%2B-B7410E)
+[![MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 <img src="docs/translate.png" width="640" alt="Выделенный английский текст и окно с переводами на русский и румынский">
 
@@ -183,3 +184,7 @@ src/foreground.rs         активное окно, исключения, на�
 src/autostart.rs          Планировщик заданий
 src/log.rs                журнал без текста
 ```
+
+## Лицензия
+
+[MIT](LICENSE)

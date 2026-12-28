@@ -539,7 +539,7 @@ mod tests {
     #[test]
     fn frequent_words_skip_secrets() {
         let mut p = StyleProfile::default();
-        let text = "пароль hunter2 токен sk_live_abcdef user@mail.ru привет превет";
+        let text = "пароль hunter2 токен my_token_value user@example.com привет превет";
         p.count_words(text, &text.replace("превет", "приветик"));
         let words: Vec<_> = p.frequent_words.keys().map(String::as_str).collect();
         assert_eq!(words, ["пароль", "привет", "токен"]);

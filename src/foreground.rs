@@ -17,8 +17,8 @@ use windows::{
         UI::{
             Input::KeyboardAndMouse::{
                 GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP,
-                MAPVK_VK_TO_VSC, MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN,
-                VK_SHIFT,
+                KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC, MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_LWIN,
+                VK_MENU, VK_RWIN, VK_SHIFT,
             },
             Shell::{QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState},
             WindowsAndMessaging::{
@@ -29,6 +29,9 @@ use windows::{
     },
     core::{BOOL, PWSTR},
 };
+
+/// Метка собственных нажатий: по ней их пропускает `typing`.
+pub const MARK: usize = 0x5458_4350;
 
 pub const KEY_C: VIRTUAL_KEY = VIRTUAL_KEY(0x43);
 pub const KEY_V: VIRTUAL_KEY = VIRTUAL_KEY(0x56);
@@ -64,6 +67,10 @@ impl Target {
     #[cfg(test)]
     pub fn none() -> Self {
         Self { window: 0, pid: 0, exe: None }
+    }
+
+    pub fn id(&self) -> isize {
+        self.window
     }
 
     fn hwnd(&self) -> HWND {
@@ -169,22 +176,35 @@ pub fn wait_for_modifiers() -> bool {
 
 /// Нажимает Ctrl+`key`. Коды виртуальных клавиш не зависят от раскладки.
 pub fn press_ctrl(key: VIRTUAL_KEY) -> bool {
-    let input = |vk: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS| INPUT {
-        r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 {
-            ki: KEYBDINPUT {
-                wVk: vk,
-                wScan: unsafe { MapVirtualKeyW(vk.0.into(), MAPVK_VK_TO_VSC) } as u16,
-                dwFlags: flags,
-                time: 0,
-                dwExtraInfo: 0,
-            },
-        },
-    };
     let down = KEYBD_EVENT_FLAGS(0);
-    let inputs =
-        [input(VK_CONTROL, down), input(key, down), input(key, KEYEVENTF_KEYUP), input(VK_CONTROL, KEYEVENTF_KEYUP)];
-    unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) as usize == inputs.len() }
+    send(&[
+        key_input(VK_CONTROL, down),
+        key_input(key, down),
+        key_input(key, KEYEVENTF_KEYUP),
+        key_input(VK_CONTROL, KEYEVENTF_KEYUP),
+    ])
+}
+
+/// Отправляет нажатия одним куском: чужие нажатия внутрь не попадут.
+pub fn send(inputs: &[INPUT]) -> bool {
+    unsafe { SendInput(inputs, size_of::<INPUT>() as i32) as usize == inputs.len() }
+}
+
+pub fn input(vk: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS, mark: usize) -> INPUT {
+    let ki = KEYBDINPUT { wVk: vk, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: mark };
+    INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } }
+}
+
+pub fn key_input(vk: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS) -> INPUT {
+    input(vk, unsafe { MapVirtualKeyW(vk.0.into(), MAPVK_VK_TO_VSC) } as u16, flags, MARK)
+}
+
+/// Печатает текст, не завися от раскладки.
+pub fn text_input(text: &str) -> Vec<INPUT> {
+    let press = |unit| {
+        [KEYEVENTF_UNICODE, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP].map(|flags| input(VIRTUAL_KEY(0), unit, flags, MARK))
+    };
+    text.encode_utf16().flat_map(press).collect()
 }
 
 pub fn wait_until(limit: Duration, ready: impl Fn() -> bool) -> bool {

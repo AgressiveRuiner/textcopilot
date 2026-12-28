@@ -14,3 +14,4 @@ pub mod log;
 pub mod popup;
 pub mod style;
 pub mod tray;
+pub mod typing;

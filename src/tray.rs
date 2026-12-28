@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use tray_icon::{
     Icon, TrayIcon, TrayIconBuilder,
-    menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
+    menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,6 +18,7 @@ pub enum Status {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
     TogglePause,
+    ToggleLayout,
     ToggleAutostart,
     OpenConfig,
     OpenProfile,
@@ -27,11 +28,13 @@ pub enum Command {
 pub struct Tray {
     icon: TrayIcon,
     pause: MenuItem,
+    layout: CheckMenuItem,
     autostart: MenuItem,
 }
 
-const ITEMS: [(&str, Command); 5] = [
+const ITEMS: [(&str, Command); 6] = [
     ("pause", Command::TogglePause),
+    ("layout", Command::ToggleLayout),
     ("autostart", Command::ToggleAutostart),
     ("config", Command::OpenConfig),
     ("profile", Command::OpenProfile),
@@ -42,8 +45,10 @@ impl Tray {
     pub fn new(on_command: impl Fn(Command) + Send + Sync + 'static) -> Result<Self, String> {
         let pause = MenuItem::with_id("pause", "Пауза", true, None);
         let autostart = MenuItem::with_id("autostart", "Автозапуск: проверяю…", false, None);
+        let layout = CheckMenuItem::with_id("layout", "Исправлять раскладку при наборе", true, false, None);
         let menu = Menu::with_items(&[
             &pause,
+            &layout,
             &autostart,
             &PredefinedMenuItem::separator(),
             &MenuItem::with_id("config", "Открыть config.toml", true, None),
@@ -65,7 +70,7 @@ impl Tray {
             .with_icon(draw(Status::Active)?)
             .build()
             .map_err(|e| e.to_string())?;
-        Ok(Self { icon, pause, autostart })
+        Ok(Self { icon, pause, layout, autostart })
     }
 
     pub fn set_status(&self, status: Status, detail: &str) {
@@ -87,6 +92,10 @@ impl Tray {
         let tip: String = tip.chars().take(127).collect();
         let _ = self.icon.set_tooltip(Some(tip));
         self.pause.set_text(if status == Status::Paused { "Возобновить" } else { "Пауза" });
+    }
+
+    pub fn set_layout(&self, enabled: bool) {
+        self.layout.set_checked(enabled);
     }
 
     pub fn set_autostart(&self, enabled: bool) {

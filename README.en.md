@@ -189,7 +189,7 @@ Links, email addresses, paths, `--x` flags, `snake_case` and numbers like `ABC-1
 - `block_fullscreen` reacts to any full-screen window, including video and a browser in F11 mode.
 - Not yet checked live: answers of the real Claude API (tests used an imitation), learning from edits through
   UI Automation, the tray menu with a mouse and autostart after a real Windows sign-in. The layout fix
-  was tried only in Notepad, and its latest version, with pauses between key presses, is not checked in the program itself.
+  works in Notepad; other programs are not checked yet.
 
 ## License
 

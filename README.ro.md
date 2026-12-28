@@ -192,7 +192,7 @@ Linkurile, adresele de e-mail, căile, opțiunile `--x`, `snake_case` și numere
 - `block_fullscreen` reacționează la orice fereastră pe tot ecranul, inclusiv video și browser în modul F11.
 - Încă neverificate în practică: răspunsurile Claude API real (testele au folosit o imitație), învățarea din corecturi prin
   UI Automation, meniul din zona de notificare cu mouse-ul și pornirea automată după o conectare reală în Windows. Corectarea
-  aranjamentului a fost încercată doar în Notepad, iar ultima ei variantă, cu pauze între apăsări, nu este verificată în program.
+  aranjamentului a fost verificată în Notepad, în alte programe încă nu.
 
 ## Licență
 

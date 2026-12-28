@@ -9,7 +9,8 @@ use std::{
 
 use windows::{
     Win32::{
-        Foundation::{CloseHandle, HWND, LPARAM},
+        Foundation::{CloseHandle, HWND, LPARAM, RECT},
+        Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
         System::Threading::{
             OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
         },
@@ -21,7 +22,8 @@ use windows::{
             },
             Shell::{QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState},
             WindowsAndMessaging::{
-                EnumChildWindows, GetForegroundWindow, GetWindowThreadProcessId, IsWindow, SetForegroundWindow,
+                EnumChildWindows, GWL_STYLE, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
+                GetWindowThreadProcessId, IsWindow, SetForegroundWindow, WS_CAPTION,
             },
         },
     },
@@ -124,8 +126,37 @@ fn hosted_pid(frame: HWND, frame_pid: u32) -> Option<u32> {
 }
 
 /// Открыта ли игра, презентация или другое полноэкранное приложение.
+///
+/// QUNS_BUSY Windows сообщает и тогда, когда поверх экрана лежит прозрачная накладка (Discord, запись
+/// экрана, счётчик кадров). Поэтому дополнительно проверяем, что на весь экран развёрнуто активное окно.
 pub fn is_fullscreen_app() -> bool {
-    unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| s == QUNS_BUSY || s == QUNS_RUNNING_D3D_FULL_SCREEN)
+    match unsafe { SHQueryUserNotificationState() } {
+        Ok(state) if state == QUNS_RUNNING_D3D_FULL_SCREEN => true,
+        Ok(state) if state == QUNS_BUSY => foreground_fills_monitor(),
+        _ => false,
+    }
+}
+
+fn foreground_fills_monitor() -> bool {
+    unsafe {
+        let window = GetForegroundWindow();
+        let mut rect = RECT::default();
+        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+        if GetWindowRect(window, &mut rect).is_err() || !GetMonitorInfoW(monitor, &mut info).as_bool() {
+            return false;
+        }
+        fills(rect, info.rcMonitor, GetWindowLongPtrW(window, GWL_STYLE) as u32)
+    }
+}
+
+/// Развёрнутое окно с заголовком не полноэкранное, даже если панель задач скрывается сама.
+fn fills(window: RECT, monitor: RECT, style: u32) -> bool {
+    style & WS_CAPTION.0 != WS_CAPTION.0
+        && window.left <= monitor.left
+        && window.top <= monitor.top
+        && window.right >= monitor.right
+        && window.bottom >= monitor.bottom
 }
 
 /// Ждёт, пока пользователь отпустит модификаторы: иначе вместо Ctrl+C получится Ctrl+Shift+C.
@@ -166,5 +197,21 @@ pub fn wait_until(limit: Duration, ready: impl Fn() -> bool) -> bool {
             return false;
         }
         sleep(Duration::from_millis(10));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::UI::WindowsAndMessaging::{WS_OVERLAPPEDWINDOW, WS_POPUP};
+
+    use super::*;
+
+    #[test]
+    fn only_a_borderless_window_covering_the_monitor_is_fullscreen() {
+        let rect = |left, top, right, bottom| RECT { left, top, right, bottom };
+        let monitor = rect(0, 0, 1920, 1200);
+        assert!(fills(monitor, monitor, WS_POPUP.0));
+        assert!(!fills(rect(72, 64, 1496, 886), monitor, WS_POPUP.0));
+        assert!(!fills(rect(-8, -8, 1928, 1208), monitor, WS_OVERLAPPEDWINDOW.0));
     }
 }

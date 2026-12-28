@@ -51,7 +51,7 @@ popup_timeout_secs = 60
 undo_window_secs = 120
 
 [engine]
-# Ключ здесь не хранится, см. раздел «API access» в README.
+# Ключ здесь не хранится, см. раздел «Доступ к API» в README.
 model = "claude-opus-5-6"
 # low | medium | high | xhigh | max. Для коротких правок хватает low.
 effort = "low"

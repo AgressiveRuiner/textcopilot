@@ -2,54 +2,53 @@
 
 # TextCopilot
 
-**Text correction and EN → RU / RO translation in any Windows 11 app, with a single hotkey**
+**Правка текста и перевод с английского на русский и румынский в любом приложении Windows 11, по одной горячей клавише**
 
-[![CI](https://github.com/AgressiveRuiner/textcopilot/actions/workflows/ci.yml/badge.svg)](https://github.com/AgressiveRuiner/textcopilot/actions/workflows/ci.yml)
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
 ![Rust 1.95+](https://img.shields.io/badge/Rust-1.95%2B-B7410E)
-[![MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Лицензия MIT](https://img.shields.io/badge/%D0%9B%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-green)](LICENSE)
 
-<img src="docs/translate.png" width="640" alt="Selected English text and a popup with Russian and Romanian translations">
+<img src="docs/translate.png" width="640" alt="Выделенный английский текст и окно с переводами на русский и румынский">
 
 </div>
 
-TextCopilot lives in the tray. Select some text and press `Ctrl+Shift+Y`:
+Живёт в трее. Выделите текст и нажмите `Ctrl+Shift+Y`:
 
-| Text language | What happens |
+| Язык текста | Что произойдёт |
 |---|---|
-| English | a popup at the cursor: insert RU, insert RO or copy both |
-| Russian, Romanian | the text is replaced with a corrected version right away, or a diff is shown first |
-| anything else | nothing changes |
+| английский | окно у курсора: «Вставить RU», «Вставить RO», «Копировать оба» |
+| русский, румынский | текст сразу заменится исправленным, либо сначала покажется сравнение |
+| любой другой | ничего не изменится |
 
-- **Only two target languages.** The config, the response schema and a check of the translations themselves rule out a third.
-- **Learns your style.** Remembers your edits, undos, slang and punctuation in a local profile.
-- **Never writes blindly.** If the selection changed while the model was responding, the text is not overwritten.
-- **Respects your clipboard.** The previous contents are restored after every operation.
-- **Does not store your texts.** The log contains only language, length and time.
+- **Только два языка перевода.** Третий язык отсекают конфиг, схема ответа и проверка самих переводов.
+- **Учится вашему стилю.** Запоминает правки, откаты, сленг и пунктуацию в локальном профиле.
+- **Не пишет вслепую.** Если выделение изменилось, пока модель отвечала, текст не перезаписывается.
+- **Бережёт буфер обмена.** Прежнее содержимое возвращается после каждой операции.
+- **Не хранит тексты.** В журнале только язык, длина и время.
 
-<p align="center"><img src="docs/preview.png" width="462" alt="Edit preview: removed text struck through in red, added text in green"></p>
+<p align="center"><img src="docs/preview.png" width="462" alt="Превью правок: удалённое зачёркнуто красным, добавленное зелёное"></p>
 
-**Contents:** [Hotkeys](#hotkeys) · [Building](#building) · [API access](#api-access) · [Autostart](#autostart) ·
-[Style profile](#style-profile) · [Privacy](#privacy) · [Limitations](#limitations)
+**Содержание:** [Клавиши](#клавиши) · [Сборка](#сборка) · [Доступ к API](#доступ-к-api) · [Автозапуск](#автозапуск) ·
+[Профиль стиля](#профиль-стиля) · [Приватность](#приватность) · [Ограничения](#ограничения)
 
-> The program interface is in Russian. The screenshots were taken in Wine; fonts and window frames look different on Windows 11.
+> Скриншоты сняты в Wine, в Windows 11 шрифты и рамки выглядят иначе.
 
-## Hotkeys
+## Клавиши
 
-| Keys | Action |
+| Клавиша | Действие |
 |---|---|
-| `Ctrl+Shift+Y` | correct or translate the selection |
-| `Ctrl+Alt+Backspace` | undo the last insertion and remember the rejection |
-| `Ctrl+Alt+Enter` | remember your version: edit the inserted text, select it and press |
-| `Ctrl+1`, `Ctrl+2`, `Ctrl+3`, `Esc` | buttons of the open popup |
+| `Ctrl+Shift+Y` | исправить или перевести выделенное |
+| `Ctrl+Alt+Backspace` | откатить последнюю вставку и запомнить отказ |
+| `Ctrl+Alt+Enter` | запомнить ваш вариант: исправьте вставленный текст, выделите его и нажмите |
+| `Ctrl+1`, `Ctrl+2`, `Ctrl+3`, `Esc` | кнопки открытого окна |
 
-Hotkeys can be changed in `config.toml`. `Ctrl+Alt+Space` is not a default because other programs often use it.
+Клавиши меняются в `config.toml`. `Ctrl+Alt+Space` не стоит по умолчанию, потому что её часто занимают другие программы.
 
-## Building
+## Сборка
 
-A ready-made `textcopilot.exe` is attached to every successful
-[CI](https://github.com/AgressiveRuiner/textcopilot/actions/workflows/ci.yml) run as an artifact. To build it yourself, you need [Rust](https://rustup.rs) 1.95 or newer and the C++ build tools from Visual Studio Build Tools.
-CMake, NASM and OpenSSL are not required.
+Готовый `textcopilot.exe` приложен к каждой успешной
+[автоматической сборке](https://github.com/AgressiveRuiner/textcopilot/actions/workflows/ci.yml), скачать его можно после входа в GitHub. Чтобы собрать самому, нужны [Rust](https://rustup.rs) 1.95 или новее и «Средства сборки C++» из Visual Studio Build Tools.
+CMake, NASM и OpenSSL не нужны.
 
 ```powershell
 git clone https://github.com/AgressiveRuiner/textcopilot
@@ -62,29 +61,29 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 Copy-Item target\release\textcopilot.exe $dir
 ```
 
-## API access
+## Доступ к API
 
-The program uses the Claude API. The easiest way is to sign in through the browser:
+Программа использует Claude API. Проще всего войти через браузер:
 
 ```powershell
-ant auth login   # or set ANTHROPIC_API_KEY
+ant auth login   # или задайте ANTHROPIC_API_KEY
 ```
 
-The `ant` CLI for Windows: <https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart>.
-To use a key without leaving it in the PowerShell history:
+Программа `ant` для Windows: <https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart>.
+Вариант с ключом, без записи ключа в историю PowerShell:
 
 ```powershell
-$key = Read-Host "Anthropic API key"
+$key = Read-Host "Ключ Anthropic API"
 [Environment]::SetEnvironmentVariable("ANTHROPIC_API_KEY", $key, "User")
 Remove-Variable key
 ```
 
-Restart TextCopilot afterwards. The model is set by `engine.model`. The default is `claude-opus-5-6`, which requires
-data retention of up to 30 days on the API side. `claude-haiku-5-5` is faster and cheaper but weaker on style.
+После этого перезапустите TextCopilot. Модель задаёт `engine.model`. По умолчанию это `claude-opus-5-6`: она требует
+хранения данных на стороне API до 30 дней. `claude-haiku-5-5` быстрее и дешевле, но слабее в стилистике.
 
-## Autostart
+## Автозапуск
 
-From the tray menu or with commands:
+Из меню в трее или командами:
 
 ```powershell
 $exe = "$env:LOCALAPPDATA\Programs\TextCopilot\textcopilot.exe"
@@ -93,9 +92,9 @@ Start-Process $exe -ArgumentList "--status"            -Wait -NoNewWindow
 Start-Process $exe -ArgumentList "--remove-autostart"  -Wait -NoNewWindow
 ```
 
-`Start-Process -Wait` is needed because PowerShell does not wait for programs without a console.
+`Start-Process -Wait` нужен, потому что PowerShell не ждёт программы без консоли.
 
-The same by hand, without administrator rights:
+То же вручную, без прав администратора:
 
 ```powershell
 $exe  = "$env:LOCALAPPDATA\Programs\TextCopilot\textcopilot.exe"
@@ -108,85 +107,85 @@ Register-ScheduledTask -TaskName "TextCopilot" -Force `
                -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
                -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1))
 
-Start-ScheduledTask      -TaskName "TextCopilot"                  # start now
-Get-ScheduledTask        -TaskName "TextCopilot"                  # check
-Unregister-ScheduledTask -TaskName "TextCopilot" -Confirm:$false  # remove
+Start-ScheduledTask      -TaskName "TextCopilot"                  # запустить сейчас
+Get-ScheduledTask        -TaskName "TextCopilot"                  # проверить
+Unregister-ScheduledTask -TaskName "TextCopilot" -Confirm:$false  # удалить
 ```
 
-`schtasks /Create /SC ONLOGON` does not work without administrator rights, because it creates a trigger for all
-users. That is why `autostart.rs` registers the task from XML with a trigger for the current user only.
+Команда `schtasks /Create /SC ONLOGON` без прав администратора не работает: она создаёт триггер для всех
+пользователей. Поэтому `autostart.rs` регистрирует задачу из XML с триггером только для текущего пользователя.
 
-## Why there will be no third language
+## Почему третьего языка не будет
 
-1. `targets` is an enum with two values. `"de"` in `config.toml` or `strict_two_languages = false` is an error.
-2. The local detector looks only at the text, not at the keyboard layout or locale.
-3. The model generates its response against a JSON schema with `additionalProperties: false`.
-4. `engine::validate` checks the response again: an extra, missing or duplicate field means rejection. It then checks
-   the language of the translations themselves, so that a third language cannot slip into `en_to_ru` or `en_to_ro`.
-5. After a rejection there is one retry. If that fails too, nothing is inserted.
+1. `targets` — это перечисление из двух значений. `"de"` в `config.toml` или `strict_two_languages = false` — ошибка.
+2. Локальный детектор смотрит только на текст, не на раскладку и не на локаль.
+3. Модель генерирует ответ по JSON-схеме с `additionalProperties: false`.
+4. `engine::validate` заново проверяет ответ: лишнее, пропущенное или повторное поле — отказ. Затем проверяется язык
+   самих переводов, чтобы третий язык не попал внутрь `en_to_ru` или `en_to_ro`.
+5. После отказа делается одна повторная попытка. Если и она не прошла, ничего не вставляется.
 
-The structure of the response is fully guaranteed. The language inside a string is checked by alphabet, words and
-statistics, so a single short foreign word in plain Latin letters may go unnoticed.
+Структура ответа гарантируется полностью. Язык внутри строки проверяется по алфавиту, словам и статистике, поэтому
+одно короткое чужое слово, написанное обычной латиницей, проверка может не заметить.
 
-## Style profile
+## Профиль стиля
 
-`%APPDATA%\TextCopilot\style_profile.json`, which you can edit by hand:
+`%APPDATA%\TextCopilot\style_profile.json`, файл можно править руками:
 
-| Field | Meaning |
+| Поле | Смысл |
 |---|---|
-| `protected_terms` | whitelist: kept verbatim, otherwise the model's response is rejected |
-| `forbidden_terms` | blacklist: never appear in the result |
-| `abbreviations`, `slang` | kept as they are, neither expanded nor "tidied up" |
-| `punctuation_rules` | rules in plain words |
-| `corrections`, `learned_punctuation`, `frequent_words` | filled in automatically |
+| `protected_terms` | белый список: останутся дословно, иначе ответ модели отклоняется |
+| `forbidden_terms` | чёрный список: не появятся в результате |
+| `abbreviations`, `slang` | сохраняются, не раскрываются и не «причёсываются» |
+| `punctuation_rules` | правила обычными словами |
+| `corrections`, `learned_punctuation`, `frequent_words` | заполняются сами |
 
-How the program learns:
+Как программа учится:
 
-- It watches the field through UI Automation for 45 seconds after an insertion. Your edit takes effect immediately.
-- `Ctrl+Alt+Backspace` takes effect from the second time: an undo applies to the whole text, not to a single word.
-- `Ctrl+Alt+Enter` is for apps that do not expose their text through UI Automation.
+- 45 секунд после вставки следит за полем через UI Automation. Ваша правка действует сразу.
+- `Ctrl+Alt+Backspace` действует со второго раза: откат относится ко всему тексту, а не к одному слову.
+- `Ctrl+Alt+Enter` нужен для приложений, которые не отдают текст через UI Automation.
 
-Links, email addresses, paths, `--x` flags, `snake_case` and numbers like `ABC-123` are always protected.
+Ссылки, почта, пути, флаги `--x`, `snake_case` и номера вида `ABC-123` защищены всегда.
 
-## Privacy
+## Приватность
 
-- The selected text and the style profile (up to 40 frequent words, and rules) are sent to the Claude API.
-- Text is not written to disk while `log_selected_text = false`. The log contains only events: language, length, time.
-- The profile stores individual words and replacement pairs. Turn this off with `learn_frequent_words` and `auto_learn`.
-- The temporary insertion does not appear in the `Win+V` history. The copy of the selection, however, is placed on the
-  clipboard by the app itself, so the original fragment may appear in `Win+V` if it is enabled.
-- Password fields and apps listed in `excluded_processes` are skipped.
+- Выделенный текст и профиль стиля (до 40 частых слов и правил) отправляются в Claude API.
+- На диск текст не пишется, пока `log_selected_text = false`. В журнале только события: язык, длина, время.
+- В профиль попадают отдельные слова и пары замен. Отключается через `learn_frequent_words` и `auto_learn`.
+- Временная вставка не попадает в журнал `Win+V`. Но копию выделенного кладёт в буфер само приложение, поэтому
+  в `Win+V`, если он включён, исходный фрагмент появиться может.
+- Поля паролей и приложения из `excluded_processes` пропускаются.
 
-## Limitations
+## Ограничения
 
-- In windows running as administrator, Windows does not let a regular program press `Ctrl+C`.
-- Clipboard objects without data in memory, such as attachments copied from Outlook, cannot be restored.
-- Replacement inserts plain text: formatting inside the selected fragment is lost.
-- `Ctrl+Alt+Backspace` presses `Ctrl+Z`. If you typed something after the insertion, that is undone first.
-- `block_fullscreen` reacts to any fullscreen window, including video and a browser in F11 mode.
-- Not yet tested live: responses from the real Claude API (tests used a mock), learning from edits through
-  UI Automation, using the tray menu with a mouse, and autostart after a real Windows logon.
+- В окнах, запущенных от администратора, Windows не даёт обычной программе нажимать `Ctrl+C`.
+- Из прежнего буфера обмена не восстанавливаются объекты без данных в памяти, например вложения, скопированные из Outlook.
+- Замена вставляет простой текст: форматирование внутри выделенного фрагмента теряется.
+- `Ctrl+Alt+Backspace` нажимает `Ctrl+Z`. Если после вставки вы что-то дописали, сначала отменится это.
+- `block_fullscreen` срабатывает на любое полноэкранное окно, включая видео и браузер по F11.
+- Пока не проверены вживую: ответы настоящего Claude API (тесты шли с имитацией), обучение на правках через
+  UI Automation, меню в трее мышью и автозапуск после реального входа в Windows.
 
-## Project layout
+## Структура
 
 ```
-Cargo.toml, build.rs      dependencies and manifest (DPI, running without administrator rights)
-config.example.toml       default configuration
-src/main.rs               command-line options
-src/app.rs                message loop, worker thread, the whole flow
-src/config.rs             config.toml and its validation
-src/lang_detect.rs        en/ru/ro detector and response language check
-src/engine.rs             TextEngine trait, schema, validator, Claude client
-src/style.rs              style profile, learning, diff
-src/feedback.rs           watching for edits after an insertion
-src/hotkey.rs, tray.rs    hotkeys, tray icon and menu
-src/popup.rs              popup at the cursor
-src/clipboard.rs          copy and paste with clipboard restore
-src/foreground.rs         active window, exclusions, key presses
-src/autostart.rs          Task Scheduler
-src/log.rs                log without text
+Cargo.toml, build.rs      зависимости и манифест (DPI, запуск без администратора)
+config.example.toml       конфигурация по умолчанию
+src/main.rs               параметры командной строки
+src/app.rs                цикл сообщений, рабочий поток, сценарий целиком
+src/config.rs             config.toml и его проверка
+src/lang_detect.rs        детектор en/ru/ro и проверка языка ответа
+src/engine.rs             trait TextEngine, схема, валидатор, клиент Claude
+src/style.rs              профиль стиля, обучение, сравнение правок
+src/feedback.rs           наблюдение за правками после вставки
+src/hotkey.rs, tray.rs    горячие клавиши, значок и меню
+src/popup.rs              окно у курсора
+src/clipboard.rs          копирование и вставка с восстановлением буфера
+src/foreground.rs         активное окно, исключения, нажатие клавиш
+src/autostart.rs          Планировщик заданий
+src/log.rs                журнал без текста
 ```
 
-## License
+## Лицензия
 
 [MIT](LICENSE)

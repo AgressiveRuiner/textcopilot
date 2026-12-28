@@ -5,7 +5,7 @@ use std::{cell::Cell, sync::Arc};
 use crate::i18n::tr;
 use tray_icon::{
     Icon, TrayIcon, TrayIconBuilder,
-    menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
+    menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +19,7 @@ pub enum Status {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
     TogglePause,
+    ToggleLayout,
     ToggleAutostart,
     OpenConfig,
     OpenProfile,
@@ -28,6 +29,7 @@ pub enum Command {
 pub struct Tray {
     icon: TrayIcon,
     pause: MenuItem,
+    layout: CheckMenuItem,
     autostart: MenuItem,
     config: MenuItem,
     profile: MenuItem,
@@ -36,8 +38,9 @@ pub struct Tray {
     autostart_enabled: Cell<Option<bool>>,
 }
 
-const ITEMS: [(&str, Command); 5] = [
+const ITEMS: [(&str, Command); 6] = [
     ("pause", Command::TogglePause),
+    ("layout", Command::ToggleLayout),
     ("autostart", Command::ToggleAutostart),
     ("config", Command::OpenConfig),
     ("profile", Command::OpenProfile),
@@ -50,9 +53,11 @@ impl Tray {
         let item = |id: &str, enabled: bool| MenuItem::with_id(id, "", enabled, None);
         let pause = item("pause", true);
         let autostart = item("autostart", false);
+        let layout = CheckMenuItem::with_id("layout", "", true, false, None);
         let (config, profile, exit) = (item("config", true), item("profile", true), item("exit", true));
         let menu = Menu::with_items(&[
             &pause,
+            &layout,
             &autostart,
             &PredefinedMenuItem::separator(),
             &config,
@@ -74,7 +79,7 @@ impl Tray {
             .with_icon(draw(Status::Active)?)
             .build()
             .map_err(|e| e.to_string())?;
-        let tray = Self { icon, pause, autostart, config, profile, exit, autostart_enabled: Cell::new(None) };
+        let tray = Self { icon, pause, layout, autostart, config, profile, exit, autostart_enabled: Cell::new(None) };
         tray.translate();
         tray.set_status(Status::Active, "");
         Ok(tray)
@@ -82,6 +87,11 @@ impl Tray {
 
     /// Пункты меню на текущем языке. Паузу и подсказку обновляет `set_status`.
     pub fn translate(&self) {
+        self.layout.set_text(tr(
+            "Исправлять раскладку при наборе",
+            "Fix the keyboard layout while typing",
+            "Corectează aranjamentul tastaturii la tastare",
+        ));
         self.config.set_text(tr("Открыть config.toml", "Open config.toml", "Deschide config.toml"));
         self.profile.set_text(tr("Открыть профиль стиля", "Open style profile", "Deschide profilul de stil"));
         self.exit.set_text(tr("Выход", "Exit", "Ieșire"));
@@ -123,6 +133,10 @@ impl Tray {
         } else {
             tr("Пауза", "Pause", "Pauză")
         });
+    }
+
+    pub fn set_layout(&self, enabled: bool) {
+        self.layout.set_checked(enabled);
     }
 
     pub fn set_autostart(&self, enabled: bool) {

@@ -66,6 +66,8 @@ pub struct StyleProfile {
     pub corrections: Vec<Correction>,
     /// Частые слова из ru/ro-текстов.
     pub frequent_words: BTreeMap<String, u32>,
+    /// Слова, в которых не надо исправлять раскладку, в том виде, как они набраны.
+    pub layout_exceptions: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -99,6 +101,7 @@ impl Default for StyleProfile {
             learned_punctuation: LearnedPunctuation::default(),
             corrections: Vec::new(),
             frequent_words: BTreeMap::new(),
+            layout_exceptions: Vec::new(),
         }
     }
 }

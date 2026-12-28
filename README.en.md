@@ -14,7 +14,8 @@
 
 </div>
 
-It lives in the tray. Select some text and press `Ctrl+Shift+Y`:
+It lives in the tray. It fixes words typed in the wrong keyboard layout by itself: “ghbdtn” becomes “привет”. To
+correct or translate text, select it and press `Ctrl+Shift+Y`:
 
 | Language of the text | What happens |
 |---|---|
@@ -30,7 +31,7 @@ It lives in the tray. Select some text and press `Ctrl+Shift+Y`:
 
 <p align="center"><img src="docs/preview.png" width="462" alt="Preview of corrections: removed text is struck through in red, added text is green"></p>
 
-**Contents:** [Language](#language) · [Hotkeys](#hotkeys) · [Building](#building) · [API access](#api-access) · [Autostart](#autostart) ·
+**Contents:** [Language](#language) · [Hotkeys](#hotkeys) · [Layout](#layout-while-typing) · [Building](#building) · [API access](#api-access) · [Autostart](#autostart) ·
 [Style profile](#style-profile) · [Privacy](#privacy) · [Limitations](#limitations)
 
 > The screenshots were taken in Wine with the Russian interface; fonts and borders look different in Windows 11.
@@ -46,11 +47,24 @@ This setting does not affect translation: English is always translated into Russ
 | Keys | Action |
 |---|---|
 | `Ctrl+Shift+Y` | correct or translate the selection |
-| `Ctrl+Alt+Backspace` | undo the last insertion and remember the rejection |
+| `Ctrl+Alt+Backspace` | undo the layout fix or the last insertion and remember the rejection |
 | `Ctrl+Alt+Enter` | remember your version: edit the inserted text, select it and press |
 | `Ctrl+1`, `Ctrl+2`, `Ctrl+3`, `Esc` | buttons of the open window |
 
 The hotkeys can be changed in `config.toml`. `Ctrl+Alt+Space` is not the default because other programs often use it.
+
+## Layout while typing
+
+A word is fixed after a space, Enter or a short pause, and the layout switches by itself. It works both ways:
+“ghbdtn” → “привет”, “руддщ” → “hello”. Neither the model nor an API key is needed: words are checked against the
+spelling dictionary built into Windows.
+
+- A word changes only if it is not in the dictionary as typed but is there in the other layout. So names, slang and
+  titles the dictionary does not know stay as they are.
+- Right after a fix, `Ctrl+Alt+Backspace` brings the word back and remembers it in `layout_exceptions` of the style profile.
+- Words with digits, addresses, paths and short abbreviations are left alone.
+- It does not work in password fields, in apps from `excluded_processes`, in full-screen games and in administrator windows.
+- To turn it off: “Fix the keyboard layout while typing” in the tray menu or `layout` in the `[typing]` section of `config.toml`.
 
 ## Building
 
@@ -162,6 +176,8 @@ Links, email addresses, paths, `--x` flags, `snake_case` and numbers like `ABC-1
 - The profile gets single words and pairs of replacements. Turn this off with `learn_frequent_words` and `auto_learn`.
 - The temporary insertion does not get into the `Win+V` history. But the copy of the selection is put on the clipboard
   by the app itself, so the original fragment may appear in `Win+V` if it is on.
+- To fix the layout, the program watches key presses. Only the current word and the short words before it are kept in
+  memory. What you type is not written to disk or sent anywhere. One thing is saved: a word whose fix you undid.
 - Password fields and apps from `excluded_processes` are skipped.
 
 ## Limitations
@@ -172,7 +188,8 @@ Links, email addresses, paths, `--x` flags, `snake_case` and numbers like `ABC-1
 - `Ctrl+Alt+Backspace` presses `Ctrl+Z`. If you typed something after the insertion, that is undone first.
 - `block_fullscreen` reacts to any full-screen window, including video and a browser in F11 mode.
 - Not yet checked live: answers of the real Claude API (tests used an imitation), learning from edits through
-  UI Automation, the tray menu with a mouse and autostart after a real Windows sign-in.
+  UI Automation, the tray menu with a mouse and autostart after a real Windows sign-in. The layout fix
+  was tried only in Notepad, and its latest version, with pauses between key presses, is not checked in the program itself.
 
 ## License
 

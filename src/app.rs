@@ -30,7 +30,7 @@ use windows::{
 use crate::{
     autostart::{self, State},
     clipboard::{self, Owner},
-    config::{Config, FixMode, Paths},
+    config::{self, Config, FixMode, Paths},
     engine::{self, ClaudeEngine, EngineError, Outcome},
     feedback::{self, Insertion, Watcher},
     foreground::{self, KEY_Z, Target},
@@ -41,7 +41,7 @@ use crate::{
     popup::{Choice, Content, Popup, TIMER_CLOSE, TIMER_CONFIG, WM_WAKE},
     style::{Feedback, StyleStore},
     tray::{Command, Status, Tray},
-    trf,
+    trf, typing,
 };
 
 const MUTEX: PCWSTR = w!("Local\\TextCopilot");
@@ -122,6 +122,7 @@ pub fn run(paths: Paths) -> Result<(), String> {
     let (jobs, queue) = mpsc::channel();
     let worker = Worker::new(Owner::new(popup.window()), store, busy.clone());
     thread::spawn(move || worker.run(queue));
+    typing::start();
 
     let mut ui = Ui {
         paths,
@@ -153,6 +154,7 @@ pub fn run(paths: Paths) -> Result<(), String> {
         }
     }
 
+    typing::configure(None);
     // Дать рабочему потоку вернуть буфер обмена, если он как раз вставляет.
     ui.popup.hide();
     foreground::wait_until(Duration::from_millis(1500), || !busy.load(Ordering::SeqCst));
@@ -239,10 +241,36 @@ impl Ui {
                 self.apply_hotkeys();
                 self.refresh();
             }
+            Command::ToggleLayout => self.toggle_layout(),
             Command::ToggleAutostart => self.send(Job::ToggleAutostart),
             Command::OpenConfig => open(&self.paths.config),
             Command::OpenProfile => open(&self.paths.profile),
             Command::Exit => unsafe { PostQuitMessage(0) },
+        }
+    }
+
+    fn toggle_layout(&mut self) {
+        let Some(enabled) = self.config.as_ref().map(|c| c.typing.layout) else { return };
+        let path = &self.paths.config;
+        let result = std::fs::read_to_string(path).and_then(|text| {
+            std::fs::write(path, config::set_value(&text, "typing", "layout", &(!enabled).to_string()))
+        });
+        if let Err(e) = result {
+            log::event(&format!("config.toml: {e}"));
+            self.show(&Content::Message {
+                text: tr(
+                    "Не удалось сохранить настройку",
+                    "Could not save the setting",
+                    "Setarea nu a putut fi salvată",
+                )
+                .into(),
+                error: true,
+            });
+        }
+        self.reload_config();
+        // Меню само переставило галочку: возвращаем ту, что в файле.
+        if let Some(config) = &self.config {
+            self.tray.set_layout(config.typing.layout);
         }
     }
 
@@ -263,6 +291,7 @@ impl Ui {
                 let config = Arc::new(config);
                 self.config = Some(config.clone());
                 self.config_error = None;
+                self.tray.set_layout(config.typing.layout);
                 self.send(Job::Configure(config));
                 self.apply_hotkeys();
             }
@@ -278,6 +307,7 @@ impl Ui {
 
     fn apply_hotkeys(&mut self) {
         self.hotkey_error = None;
+        typing::configure(self.config.clone().filter(|c| c.typing.layout && !self.paused));
         match &self.config {
             Some(config) if !self.paused => {
                 if let Err(e) = self.hotkeys.apply(&config.hotkeys) {
@@ -414,6 +444,9 @@ impl Worker {
                 Job::Configure(config) => {
                     self.config = Some(config);
                     self.engine = None;
+                    if let Ok(profile) = self.store.load() {
+                        typing::set_exceptions(&profile.layout_exceptions);
+                    }
                 }
                 Job::CheckAutostart => self.report_autostart(),
                 Job::ToggleAutostart => self.toggle_autostart(),
@@ -641,6 +674,18 @@ impl Worker {
     }
 
     fn undo(&mut self, config: &Config, target: Target) -> Result<(), String> {
+        if let Some(word) = typing::undo(&target) {
+            // Больше не исправлять это слово.
+            let words = self.store.update(|p| {
+                if !p.layout_exceptions.contains(&word) {
+                    p.layout_exceptions.push(word);
+                }
+                p.layout_exceptions.clone()
+            });
+            typing::set_exceptions(&words.map_err(|e| capitalize(&e.to_string()))?);
+            log::event("раскладка: исправление отменено");
+            return Ok(());
+        }
         let limit = Duration::from_secs(config.behavior.undo_window_secs);
         let Some(last) = self.last.take_if(|l| l.target == target && l.at.elapsed() < limit) else {
             message(tr("Здесь нечего откатывать", "Nothing to undo here", "Nu este nimic de anulat aici"), false);
@@ -724,15 +769,22 @@ impl Worker {
 
 /// Можно ли работать в этом приложении. Если имя процесса неизвестно, отказываемся.
 fn allowed(config: &Config, target: &Target) -> bool {
-    let reason = match &target.exe {
-        None => "процесс не определён",
-        Some(exe) if config.is_excluded(exe) => "приложение в excluded_processes",
-        _ if config.block_fullscreen && foreground::is_fullscreen_app() => "полноэкранное приложение",
-        _ if feedback::focus_is_password() => "поле пароля",
-        _ => return true,
-    };
-    log::event(&format!("пропущено: {reason}"));
-    false
+    let reason = blocked(config, target);
+    if let Some(reason) = reason {
+        log::event(&format!("пропущено: {reason}"));
+    }
+    reason.is_none()
+}
+
+/// Почему в этом приложении работать нельзя.
+pub fn blocked(config: &Config, target: &Target) -> Option<&'static str> {
+    match &target.exe {
+        None => Some("процесс не определён"),
+        Some(exe) if config.is_excluded(exe) => Some("приложение в excluded_processes"),
+        _ if config.block_fullscreen && foreground::is_fullscreen_app() => Some("полноэкранное приложение"),
+        _ if feedback::focus_is_password() => Some("поле пароля"),
+        _ => None,
+    }
 }
 
 fn capitalize(text: &str) -> String {

@@ -14,7 +14,8 @@
 
 </div>
 
-Stă în zona de notificare. Selectați un text și apăsați `Ctrl+Shift+Y`:
+Stă în zona de notificare. Corectează singur cuvintele tastate în aranjamentul greșit: „ghbdtn” devine „привет”. Ca să
+corectați sau să traduceți un text, selectați-l și apăsați `Ctrl+Shift+Y`:
 
 | Limba textului | Ce se întâmplă |
 |---|---|
@@ -30,7 +31,7 @@ Stă în zona de notificare. Selectați un text și apăsați `Ctrl+Shift+Y`:
 
 <p align="center"><img src="docs/preview.png" width="462" alt="Previzualizarea corecturilor: textul șters este tăiat cu roșu, cel adăugat este verde"></p>
 
-**Cuprins:** [Limba](#limba) · [Taste](#taste) · [Compilare](#compilare) · [Acces la API](#acces-la-api) · [Pornire automată](#pornire-automată) ·
+**Cuprins:** [Limba](#limba) · [Taste](#taste) · [Aranjament](#aranjamentul-la-tastare) · [Compilare](#compilare) · [Acces la API](#acces-la-api) · [Pornire automată](#pornire-automată) ·
 [Profilul de stil](#profilul-de-stil) · [Confidențialitate](#confidențialitate) · [Limitări](#limitări)
 
 > Capturile sunt făcute în Wine, cu interfața în rusă; în Windows 11 fonturile și chenarele arată altfel.
@@ -46,11 +47,26 @@ Setarea nu influențează traducerea: din engleză se traduce întotdeauna doar 
 | Taste | Acțiune |
 |---|---|
 | `Ctrl+Shift+Y` | corectează sau traduce selecția |
-| `Ctrl+Alt+Backspace` | anulează ultima inserare și reține refuzul |
+| `Ctrl+Alt+Backspace` | anulează corectarea aranjamentului sau ultima inserare și reține refuzul |
 | `Ctrl+Alt+Enter` | reține varianta dvs.: corectați textul inserat, selectați-l și apăsați |
 | `Ctrl+1`, `Ctrl+2`, `Ctrl+3`, `Esc` | butoanele ferestrei deschise |
 
 Tastele se schimbă în `config.toml`. `Ctrl+Alt+Space` nu este implicită, deoarece este folosită des de alte programe.
+
+## Aranjamentul la tastare
+
+Cuvântul este corectat după spațiu, Enter sau o pauză scurtă, iar aranjamentul se schimbă singur. Funcționează în ambele
+sensuri: „ghbdtn” → „привет”, „руддщ” → „hello”. Nu sunt necesare modelul și cheia API: cuvintele sunt verificate în
+dicționarul ortografic încorporat în Windows.
+
+- Un cuvânt se schimbă doar dacă nu există în dicționar așa cum a fost tastat, dar există în celălalt aranjament. De aceea
+  numele, jargonul și denumirile necunoscute dicționarului rămân neschimbate.
+- Imediat după corectare, `Ctrl+Alt+Backspace` readuce cuvântul și îl reține în `layout_exceptions` din profilul de stil.
+- Cuvintele cu cifre, adresele, căile și abrevierile scurte nu sunt atinse.
+- Nu funcționează în câmpurile de parolă, în aplicațiile din `excluded_processes`, în jocurile pe tot ecranul și în
+  ferestrele de administrator.
+- Dezactivare: „Corectează aranjamentul tastaturii la tastare” în meniul din zona de notificare sau `layout` în secțiunea
+  `[typing]` din `config.toml`.
 
 ## Compilare
 
@@ -162,6 +178,9 @@ Linkurile, adresele de e-mail, căile, opțiunile `--x`, `snake_case` și numere
 - În profil ajung cuvinte separate și perechi de înlocuiri. Se dezactivează cu `learn_frequent_words` și `auto_learn`.
 - Inserarea temporară nu ajunge în istoricul `Win+V`. Dar copia selecției este pusă în clipboard de aplicația însăși, deci
   fragmentul inițial poate apărea în `Win+V`, dacă acesta este activat.
+- Pentru a corecta aranjamentul, programul urmărește apăsările de taste. În memorie se păstrează doar cuvântul curent și
+  cuvintele scurte dinaintea lui. Ce tastați nu se scrie pe disc și nu se trimite nicăieri. Se salvează un singur lucru:
+  cuvântul a cărui corectare ați anulat-o.
 - Câmpurile de parolă și aplicațiile din `excluded_processes` sunt ignorate.
 
 ## Limitări
@@ -172,7 +191,8 @@ Linkurile, adresele de e-mail, căile, opțiunile `--x`, `snake_case` și numere
 - `Ctrl+Alt+Backspace` apasă `Ctrl+Z`. Dacă ați scris ceva după inserare, se anulează întâi acel text.
 - `block_fullscreen` reacționează la orice fereastră pe tot ecranul, inclusiv video și browser în modul F11.
 - Încă neverificate în practică: răspunsurile Claude API real (testele au folosit o imitație), învățarea din corecturi prin
-  UI Automation, meniul din zona de notificare cu mouse-ul și pornirea automată după o conectare reală în Windows.
+  UI Automation, meniul din zona de notificare cu mouse-ul și pornirea automată după o conectare reală în Windows. Corectarea
+  aranjamentului a fost încercată doar în Notepad, iar ultima ei variantă, cu pauze între apăsări, nu este verificată în program.
 
 ## Licență
 

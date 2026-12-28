@@ -68,6 +68,11 @@ watch_secs = 45
 # Numără cuvintele frecvente din textele ru/ro. Textele nu se salvează.
 learn_frequent_words = true
 
+[typing]
+# Corectează un cuvânt tastat în aranjamentul greșit: „ghbdtn” → „привет”.
+# Pentru asta programul urmărește apăsările de taste. Ce tastați nu se înregistrează și nu se trimite nicăieri.
+layout = true
+
 [logging]
 enabled = true
 # ATENȚIE: true scrie pe disc, necriptat, textul selectat și răspunsurile modelului.

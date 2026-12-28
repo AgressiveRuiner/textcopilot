@@ -77,6 +77,8 @@ pub struct Config {
     #[serde(default)]
     pub style: Style,
     #[serde(default)]
+    pub typing: Typing,
+    #[serde(default)]
     pub logging: Logging,
 }
 
@@ -113,6 +115,12 @@ pub struct Style {
     pub auto_learn: bool,
     pub watch_secs: u64,
     pub learn_frequent_words: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Typing {
+    pub layout: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -154,6 +162,12 @@ impl Default for Engine {
 impl Default for Style {
     fn default() -> Self {
         Self { auto_learn: true, watch_secs: 45, learn_frequent_words: true }
+    }
+}
+
+impl Default for Typing {
+    fn default() -> Self {
+        Self { layout: true }
     }
 }
 
@@ -239,6 +253,30 @@ impl Config {
     }
 }
 
+/// Меняет один параметр, сохраняя остальной текст файла и комментарии.
+pub fn set_value(text: &str, section: &str, key: &str, value: &str) -> String {
+    let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let header = format!("[{section}]");
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    let is_header = |line: &str| line.split('#').next().unwrap_or_default().trim() == header;
+    let Some(start) = lines.iter().position(|l| is_header(l)) else {
+        lines.extend([String::new(), header, format!("{key} = {value}")]);
+        return lines.join(eol) + eol;
+    };
+    let end =
+        lines[start + 1..].iter().position(|l| l.trim_start().starts_with('[')).map_or(lines.len(), |n| start + 1 + n);
+    let found = lines[start + 1..end].iter().position(|l| l.split_once('=').is_some_and(|(k, _)| k.trim() == key));
+    match found {
+        Some(n) => {
+            let line = &mut lines[start + 1 + n];
+            let comment = line.find('#').map(|i| format!("  {}", &line[i..])).unwrap_or_default();
+            *line = format!("{key} = {value}{comment}");
+        }
+        None => lines.insert(start + 1, format!("{key} = {value}")),
+    }
+    lines.join(eol) + eol
+}
+
 /// Пути к файлам программы.
 #[derive(Debug, Clone)]
 pub struct Paths {
@@ -287,6 +325,7 @@ mod tests {
         assert_eq!(c.engine, Engine::default());
         assert_eq!(c.style, Style::default());
         assert_eq!(c.logging, Logging::default());
+        assert_eq!(c.typing, Typing::default());
         assert!(!c.logging.log_selected_text);
     }
 
@@ -328,6 +367,23 @@ mod tests {
         assert!(c.is_excluded("code.exe"));
         assert!(!c.is_excluded("notepad.exe"));
         assert!(Config::parse(&DEFAULT_TOML.replace("fix_mode", "fixmode")).is_err());
+    }
+
+    #[test]
+    fn one_value_is_changed_and_the_rest_is_kept() {
+        let off = set_value(DEFAULT_TOML, "typing", "layout", "false");
+        assert!(!Config::parse(&off).unwrap().typing.layout);
+        assert_eq!(
+            set_value(&off, "typing", "layout", "true").replace("\r\n", "\n"),
+            DEFAULT_TOML.replace("\r\n", "\n")
+        );
+        // Файл от прежней версии, где раздела ещё нет.
+        let old = DEFAULT_TOML.split("[typing]").next().unwrap();
+        assert!(!Config::parse(&set_value(old, "typing", "layout", "false")).unwrap().typing.layout);
+        assert_eq!(
+            set_value("[a]\r\nx = 1  # да\r\n[b]\r\nx = 2\r\n", "a", "x", "3"),
+            "[a]\r\nx = 3  # да\r\n[b]\r\nx = 2\r\n"
+        );
     }
 
     #[test]

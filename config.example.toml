@@ -1,0 +1,70 @@
+# TextCopilot: %APPDATA%\TextCopilot\config.toml
+# Изменения подхватываются сами в течение пары секунд, перезапуск не нужен.
+
+# Переводы делаются только с английского и только на эти два языка.
+# Любое другое значение targets или strict_two_languages = false — ошибка конфигурации.
+targets = ["ru", "ro"]
+strict_two_languages = true
+
+# Где горячая клавиша не срабатывает. Регистр не важен.
+excluded_processes = [
+    # терминалы и редакторы кода
+    "WindowsTerminal.exe",
+    "OpenConsole.exe",
+    "conhost.exe",
+    "cmd.exe",
+    "powershell.exe",
+    "pwsh.exe",
+    "wezterm-gui.exe",
+    "alacritty.exe",
+    "Code.exe",
+    # парольные менеджеры
+    "1Password.exe",
+    "Bitwarden.exe",
+    "KeePass.exe",
+    "KeePassXC.exe",
+    "Dashlane.exe",
+    "LastPass.exe",
+    "ProtonPass.exe",
+    # удалённые рабочие столы: там свой буфер обмена
+    "mstsc.exe",
+]
+# Не срабатывать, пока открыто полноэкранное приложение (игра, презентация, видео).
+block_fullscreen = true
+
+[hotkeys]
+# Пустая строка отключает клавишу.
+process = "Ctrl+Shift+Y"        # исправить или перевести выделенное
+undo = "Ctrl+Alt+Backspace"     # откатить последнюю вставку и запомнить отказ
+learn = "Ctrl+Alt+Enter"        # выделите свой вариант текста и нажмите: программа запомнит правки
+
+[behavior]
+# "replace" — сразу заменить ru/ro-текст, "preview" — сначала показать diff.
+fix_mode = "replace"
+max_chars = 8000
+# Сколько ждать, пока приложение ответит на Ctrl+C, мс.
+copy_timeout_ms = 800
+# Через сколько после Ctrl+V возвращать прежний буфер обмена, мс.
+# Увеличьте, если медленное приложение вставляет старое содержимое буфера.
+paste_settle_ms = 400
+popup_timeout_secs = 60
+undo_window_secs = 120
+
+[engine]
+# Ключ здесь не хранится, см. раздел «Доступ к API» в README.
+model = "claude-opus-5-6"
+# low | medium | high | xhigh | max. Для коротких правок хватает low.
+effort = "low"
+timeout_secs = 45
+
+[style]
+# Следить за полем после вставки (UI Automation) и учиться на ваших правках.
+auto_learn = true
+watch_secs = 45
+# Считать ваши частые слова в ru/ro-текстах. Сами тексты не сохраняются.
+learn_frequent_words = true
+
+[logging]
+enabled = true
+# ВНИМАНИЕ: true записывает выделенный текст и ответы модели на диск открытым текстом.
+log_selected_text = false

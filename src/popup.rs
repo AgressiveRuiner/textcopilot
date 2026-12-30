@@ -165,7 +165,7 @@ impl Popup {
         };
         unsafe {
             // На Windows 10 атрибута нет, и это не ошибка.
-            let border = colorref(look.selected);
+            let border = colorref(look.edge);
             let _ = DwmSetWindowAttribute(
                 self.window,
                 DWMWA_BORDER_COLOR,
@@ -181,8 +181,8 @@ impl Popup {
             let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut dpi_y);
             let px = |v: i32| v * dpi as i32 / 96;
 
-            let font = self.font(px(-14));
-            let small = self.font(px(-12));
+            let font = self.font(px(-15));
+            let small = self.font(px(-13));
             let (width, pad) = (px(460), px(12));
             let inner = width - 2 * pad;
 
@@ -227,11 +227,11 @@ impl Popup {
                     w!("STATIC"),
                     hint,
                     WINDOW_STYLE(0),
-                    RECT { left: pad, top: y, right: inner, bottom: px(18) },
+                    RECT { left: pad, top: y, right: inner, bottom: px(20) },
                     0,
                     small,
                 )?;
-                y += px(18) + gap;
+                y += px(20) + gap;
             }
 
             // Рядом с курсором, но целиком в пределах монитора.
